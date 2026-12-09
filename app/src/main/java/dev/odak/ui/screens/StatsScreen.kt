@@ -1,0 +1,326 @@
+package dev.odak.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.odak.OdakApp
+import dev.odak.core.InsightKind
+import dev.odak.core.Period
+import dev.odak.core.Permissions
+import dev.odak.core.Stats
+import dev.odak.core.StatsReport
+import dev.odak.data.OdakState
+import dev.odak.ui.AppIcon
+import dev.odak.ui.ChangeText
+import dev.odak.ui.OdakCard
+import dev.odak.ui.ProgressLine
+import dev.odak.ui.Segmented
+import dev.odak.ui.SectionTitle
+import dev.odak.ui.rememberResumeTick
+import dev.odak.ui.theme.C
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+@Composable
+fun StatsScreen(state: OdakState) {
+    val app = OdakApp.instance
+    val context = LocalContext.current
+    val resume = rememberResumeTick()
+    var period by rememberSaveable { mutableStateOf(Period.WEEK) }
+    val report by produceState<StatsReport?>(null, period, resume) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            if (!Permissions.usageAccess(context)) null
+            else Stats.build(period, app.store.current, { a, b -> app.summaries.days(a, b) }, app.catalog)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Özet", style = MaterialTheme.typography.headlineMedium)
+        Segmented(Period.entries.map { it.label }, period.ordinal) { period = Period.entries[it] }
+        val r = report
+        if (!Permissions.usageAccess(context)) {
+            Text("Özet için \"Kullanım erişimi\" izni gerekiyor. Bugün sekmesindeki uyarıdan verebilirsin.", color = C.Muted)
+            return@Column
+        }
+        if (r == null) {
+            Text("Hesaplanıyor…", color = C.Muted)
+            return@Column
+        }
+        TotalCard(r)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Tile(Modifier.weight(1f), r.unlocksPerDay.roundToInt().toString(), if (r.period == Period.DAY) "ekran açma" else "ekran açma / gün")
+            Tile(Modifier.weight(1f), r.attempts.toString(), "engellenen deneme", C.Amber)
+            Tile(Modifier.weight(1f), Stats.duration(r.focusMs).ifEmpty { "0 dk" }, "odakta geçen", C.Mint)
+        }
+        if (r.period == Period.MONTH && r.dayCount < 10) {
+            Text("Not: Android eski kullanım verisini yalnızca birkaç gün saklar. Odak her gün özet kaydettiği için aylık görünüm zamanla dolacak.",
+                fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
+        }
+
+        SectionTitle("Saatlere göre")
+        HourlyCard(r)
+
+        SectionTitle("Haftalık yoğunluk haritası")
+        HeatCard(r)
+
+        SectionTitle("Analizler")
+        r.insights.forEach { ins ->
+            val (fg, bg, glyph) = when (ins.kind) {
+                InsightKind.UP -> Triple(C.Amber, C.AmberDark, "↑")
+                InsightKind.DOWN -> Triple(C.Mint, C.MintDark, "↓")
+                InsightKind.WARN -> Triple(C.Amber, C.AmberDark, "!")
+                InsightKind.GOOD -> Triple(C.Mint, C.MintDark, "✓")
+                InsightKind.INFO -> Triple(C.Lilac, C.LilacDark, "i")
+            }
+            OdakCard(padding = 14.dp, radius = 16.dp) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(bg), contentAlignment = Alignment.Center) {
+                        Text(glyph, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(ins.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(ins.text, fontSize = 13.sp, color = C.Muted, lineHeight = 19.sp)
+                    }
+                }
+            }
+        }
+
+        if (r.categories.isNotEmpty()) {
+            SectionTitle("Kategoriler")
+            OdakCard {
+                val total = r.categories.sumOf { it.ms }.coerceAtLeast(1)
+                Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    r.categories.forEachIndexed { i, c ->
+                        if (c.ms > 0) Box(Modifier.weight(c.ms.toFloat() / total).fillMaxHeight().background(C.Palette[i % C.Palette.size]))
+                    }
+                }
+                r.categories.forEachIndexed { i, c ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(C.Palette[i % C.Palette.size]))
+                        Text(c.name, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(Stats.duration(c.ms) + perDay(r), fontSize = 14.sp, color = C.Text2)
+                        ChangeText(c.change)
+                    }
+                }
+            }
+        }
+
+        SectionTitle("Uygulamalar") { Text("önceki döneme göre", fontSize = 12.sp, color = C.Muted) }
+        OdakCard(padding = 16.dp, radius = 18.dp) {
+            val max = r.apps.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
+            if (r.apps.isEmpty()) Text("Bu dönemde kullanım yok.", color = C.Muted, fontSize = 13.sp)
+            r.apps.take(15).forEachIndexed { i, a ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppIcon(a.pkg, 38.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row {
+                            Text(a.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                            Text(Stats.duration(a.ms) + perDay(r), fontSize = 13.sp, color = C.Text2)
+                        }
+                        ProgressLine(a.ms.toFloat() / max, C.Palette[i % C.Palette.size], 5.dp)
+                        Row {
+                            val opens = if (r.period == Period.DAY) a.opens.roundToInt().toString() else "%.1f".format(a.opens)
+                            Text("$opens kez açıldı" + perDay(r), fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f))
+                            ChangeText(a.change, 11)
+                        }
+                    }
+                }
+            }
+        }
+
+        SectionTitle("Alışkanlıklar")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Habit(Modifier.weight(1f), "İlk açılış", r.avgFirstUseMin?.let { Stats.clock(it) } ?: "–", "ortalama")
+            Habit(Modifier.weight(1f), "Son kullanım", r.avgLastUseMin?.let { Stats.clock(it) } ?: "–", "ortalama",
+                amber = (r.avgLastUseMin ?: 0) >= 23 * 60)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val l = r.longest
+            Habit(Modifier.weight(1f), "En uzun oturum", l?.let { Stats.duration(it.second) } ?: "–",
+                l?.let {
+                    val t = Instant.ofEpochMilli(it.third).atZone(ZoneId.systemDefault())
+                    "${app.catalog.label(it.first).take(14)}, ${Stats.DAY_SHORT[t.dayOfWeek.value - 1]} %02d:%02d".format(t.hour, t.minute)
+                } ?: "")
+            val s = r.avgSessionMs / 1000
+            Habit(Modifier.weight(1f), "Ortalama oturum", if (s >= 60) "${s / 60} dk ${s % 60} sn" else "$s sn", "açılış başına")
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+private fun perDay(r: StatsReport) = if (r.period == Period.DAY) "" else " / gün"
+
+@Composable
+private fun TotalCard(r: StatsReport) {
+    OdakCard {
+        Text(r.totalLabel, fontSize = 13.sp, color = C.Muted)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(Stats.duration(r.totalMs).ifEmpty { "0 dk" }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            r.totalChange?.let {
+                Text((if (it <= 0) "↓ %${-it} " else "↑ %$it ") + r.changeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
+            }
+        }
+        val max = r.bars.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
+        Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            r.bars.forEach { b ->
+                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                    Text(if (b.ms > 0) shortDur(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        Modifier.width(26.dp).height((118 * b.ms.toFloat() / max).coerceAtLeast(3f).dp)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
+                            .background(if (b.ms == max && b.ms > 0) C.Amber else if (b.ms > 0) C.Mint else C.Border),
+                    )
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            r.bars.forEach { Text(it.label, fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        }
+    }
+}
+
+private fun shortDur(ms: Long): String {
+    val m = ms / 60_000
+    return if (m >= 60) "%.1f".format(m / 60.0).replace('.', ',') + "s" else "${m}d"
+}
+
+@Composable
+private fun HourlyCard(r: StatsReport) {
+    OdakCard {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(C.AmberDark), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Outlined.TrendingUp, null, tint = C.Amber, modifier = Modifier.size(20.dp))
+            }
+            Column {
+                Text("En yoğun saat", fontSize = 12.sp, color = C.Muted)
+                Text("%02d:00 – %02d:00 · ".format(r.peakHour, (r.peakHour + 1) % 24) +
+                    (if (r.period == Period.DAY) "" else "ortalama ") + Stats.duration(r.hourly[r.peakHour]).ifEmpty { "0 dk" },
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        val max = r.hourly.max().coerceAtLeast(1)
+        Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+            r.hourly.forEachIndexed { h, v ->
+                Box(
+                    Modifier.weight(1f).height((104 * v.toFloat() / max).coerceAtLeast(2f).dp)
+                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                        .background(if (h == r.peakHour && v > 0) C.Amber else if (v > 0) Color(0xFF3FA37D) else C.Border),
+                )
+            }
+        }
+        Row { listOf("00", "06", "12", "18", "23").forEachIndexed { i, l ->
+            Text(l, fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f),
+                textAlign = if (i == 4) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start)
+        } }
+        r.parts.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { p ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(C.Surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(p.label, fontSize = 11.sp, color = C.Muted)
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(Stats.duration(p.ms).ifEmpty { "0 dk" }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            ChangeText(p.change)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeatCard(r: StatsReport) {
+    OdakCard(padding = 16.dp) {
+        val max = r.heat.flatten().max().coerceAtLeast(1)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Spacer(Modifier.width(26.dp))
+            (0..7).forEach { Text("%02d".format(it * 3), fontSize = 10.sp, color = C.Muted, modifier = Modifier.weight(1f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            r.heat.forEachIndexed { d, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(Stats.DAY_SHORT[d], fontSize = 11.sp, color = C.Muted, modifier = Modifier.width(26.dp))
+                    row.forEachIndexed { s, v ->
+                        val peak = r.heatPeak == (d to s)
+                        val level = if (v == 0L) 0 else (1 + (3 * v.toFloat() / max).toInt()).coerceAtMost(4)
+                        Box(
+                            Modifier.weight(1f).height(22.dp).clip(RoundedCornerShape(5.dp))
+                                .background(if (peak) C.Amber else C.Heat[level]),
+                        )
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val peak = r.heatPeak
+            Text(
+                if (peak != null) "En yoğun: ${Stats.DAY_LONG[peak.first]} %02d:00 · son 4 hafta".format(peak.second * 3) else "Henüz veri yok",
+                fontSize = 12.sp, color = C.Muted, modifier = Modifier.weight(1f),
+            )
+            Text("az", fontSize = 11.sp, color = C.Muted)
+            C.Heat.forEach { Box(Modifier.padding(start = 3.dp).size(12.dp).clip(RoundedCornerShape(3.dp)).background(it)) }
+            Text(" çok", fontSize = 11.sp, color = C.Muted)
+        }
+    }
+}
+
+@Composable
+private fun Tile(modifier: Modifier, value: String, label: String, color: Color = C.Text) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(12.dp)) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+        Text(label, fontSize = 12.sp, color = C.Muted, lineHeight = 15.sp)
+    }
+}
+
+@Composable
+private fun Habit(modifier: Modifier, label: String, value: String, sub: String, amber: Boolean = false) {
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(14.dp)) {
+        Text(label, fontSize = 12.sp, color = C.Muted)
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (amber) C.Amber else C.Text, maxLines = 1)
+        Text(sub, fontSize = 11.sp, color = C.Muted, maxLines = 1)
+    }
+}

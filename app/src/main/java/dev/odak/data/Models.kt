@@ -1,0 +1,77 @@
+package dev.odak.data
+
+import java.util.UUID
+
+/** Haftanın günleri bit maskesi: Pazartesi = bit 0 ... Pazar = bit 6. */
+data class Schedule(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val startMin: Int,
+    val endMin: Int,
+    val days: Int,
+    val enabled: Boolean = true,
+)
+
+/** Günlük limit: minutes veya opens 0 ise o limit yok demektir. */
+data class AppLimit(
+    val pkg: String,
+    val minutes: Int = 0,
+    val opens: Int = 0,
+)
+
+enum class EscapeMode { NONE, WAIT, TYPE }
+
+data class StrictConfig(
+    val enabled: Boolean = false,
+    val lockSession: Boolean = true,
+    val lockList: Boolean = true,
+    val lockRules: Boolean = true,
+    val lockSettings: Boolean = true,
+    val lockUninstall: Boolean = true,
+    val lockClock: Boolean = false,
+    val escape: EscapeMode = EscapeMode.WAIT,
+)
+
+data class FocusSession(
+    val startAt: Long,
+    val endAt: Long,
+)
+
+data class FocusRecord(
+    val startAt: Long,
+    val plannedEndAt: Long,
+    val endedAt: Long,
+) {
+    val completed: Boolean get() = endedAt >= plannedEndAt
+}
+
+data class OdakState(
+    val blockedApps: Set<String> = emptySet(),
+    val blockedSites: List<String> = emptyList(),
+    val keywords: List<String> = emptyList(),
+    val schedules: List<Schedule> = emptyList(),
+    val limits: Map<String, AppLimit> = emptyMap(),
+    val strict: StrictConfig = StrictConfig(),
+    val focus: FocusSession? = null,
+    val focusHistory: List<FocusRecord> = emptyList(),
+    /** pkg -> bu zamana kadar izinli */
+    val allowances: Map<String, Long> = emptyMap(),
+    /** Sıkı moddan bekleyerek çıkma isteğinin başladığı an. */
+    val unlockRequestAt: Long? = null,
+    /** Sıkı modun kilitlerinin bu ana kadar askıda olduğu an. */
+    val strictPausedUntil: Long = 0,
+    val siteFilterEnabled: Boolean = false,
+    val message: String = "Bir nefes al. Buraya neden geldin?",
+    /** gün (yyyy-MM-dd) -> pkg (veya site:alanadı) -> engellenen deneme sayısı */
+    val attempts: Map<String, Map<String, Int>> = emptyMap(),
+    val onboardingDone: Boolean = false,
+)
+
+enum class BlockKind { FOCUS, SCHEDULE, LIMIT_TIME, LIMIT_OPENS }
+
+data class BlockReason(
+    val kind: BlockKind,
+    val title: String,
+    /** Engelin biteceği an; bilinmiyorsa null. */
+    val until: Long?,
+)

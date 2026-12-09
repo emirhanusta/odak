@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Odak</string>
+    <string name="accessibility_description">Odak, engellediğin uygulamaları ve siteleri açıldıkları anda tespit edip engelleme ekranını göstermek için bu izni kullanır. Ekrandaki içeriği hiçbir yere göndermez.</string>
+    <string name="admin_description">Sıkı mod açıkken Odak\'ın kaldırılmasını önler.</string>
+</resources>

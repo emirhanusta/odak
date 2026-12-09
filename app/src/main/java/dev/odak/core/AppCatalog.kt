@@ -1,0 +1,64 @@
+package dev.odak.core
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import androidx.core.graphics.drawable.toBitmap
+import java.util.concurrent.ConcurrentHashMap
+
+data class AppInfo(val pkg: String, val label: String, val category: String)
+
+/** Yüklü uygulamaların adı, ikonu ve kategorisi. */
+class AppCatalog(private val context: Context) {
+    private val pm = context.packageManager
+    private val labels = ConcurrentHashMap<String, String>()
+    private val icons = ConcurrentHashMap<String, Bitmap>()
+
+    fun launcherApps(): List<AppInfo> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .filter { it != context.packageName }
+            .map { AppInfo(it, label(it), category(it)) }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    fun label(pkg: String): String = labels.getOrPut(pkg) {
+        try {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            pkg.substringAfterLast('.')
+        }
+    }
+
+    fun icon(pkg: String): Bitmap? = icons[pkg] ?: try {
+        pm.getApplicationIcon(pkg).toBitmap(96, 96).also { icons[pkg] = it }
+    } catch (e: Exception) {
+        null
+    }
+
+    fun category(pkg: String): String {
+        val c = try { pm.getApplicationInfo(pkg, 0).category } catch (e: Exception) { ApplicationInfo.CATEGORY_UNDEFINED }
+        return when (c) {
+            ApplicationInfo.CATEGORY_SOCIAL -> "Sosyal"
+            ApplicationInfo.CATEGORY_VIDEO -> "Video"
+            ApplicationInfo.CATEGORY_AUDIO -> "Müzik"
+            ApplicationInfo.CATEGORY_GAME -> "Oyun"
+            ApplicationInfo.CATEGORY_NEWS -> "Haber"
+            ApplicationInfo.CATEGORY_IMAGE -> "Fotoğraf"
+            ApplicationInfo.CATEGORY_MAPS -> "Harita"
+            ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Üretkenlik"
+            else -> if (pkg in COMMUNICATION) "İletişim" else "Diğer"
+        }
+    }
+
+    companion object {
+        private val COMMUNICATION = setOf(
+            "com.whatsapp", "org.telegram.messenger", "com.google.android.apps.messaging",
+            "com.samsung.android.messaging", "com.google.android.gm", "com.discord", "org.thoughtcrime.securesms",
+        )
+    }
+}

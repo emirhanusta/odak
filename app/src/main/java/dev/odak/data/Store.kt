@@ -1,0 +1,138 @@
+package dev.odak.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * Uygulamanın tüm ayarları tek bir JSON dosyasında tutulur. Veri küçük olduğu için
+ * veritabanı yerine bellekte bir StateFlow ve her değişiklikte dosyaya yazma yeterli.
+ */
+class Store(context: Context) {
+    private val file = File(context.filesDir, "state.json")
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<OdakState> = _state.asStateFlow()
+    val current: OdakState get() = _state.value
+
+    @Synchronized
+    fun update(transform: (OdakState) -> OdakState) {
+        val next = transform(_state.value)
+        if (next == _state.value) return
+        _state.value = next
+        save(next)
+    }
+
+    fun recordAttempt(key: String, now: Long = System.currentTimeMillis()) = update { s ->
+        val day = dayKey(now)
+        val today = s.attempts[day].orEmpty()
+        val updated = s.attempts + (day to (today + (key to (today[key] ?: 0) + 1)))
+        // 40 günden eski kayıtları at
+        val cutoff = LocalDate.now().minusDays(40).toString()
+        s.copy(attempts = updated.filterKeys { it >= cutoff })
+    }
+
+    fun attemptsToday(key: String): Int = current.attempts[dayKey(System.currentTimeMillis())]?.get(key) ?: 0
+
+    private fun load(): OdakState = try {
+        if (file.exists()) fromJson(JSONObject(file.readText())) else OdakState()
+    } catch (e: Exception) {
+        OdakState()
+    }
+
+    private fun save(s: OdakState) {
+        val tmp = File(file.parentFile, "state.json.tmp")
+        tmp.writeText(toJson(s).toString())
+        tmp.renameTo(file)
+    }
+
+    companion object {
+        fun dayKey(millis: Long): String =
+            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+
+        fun toJson(s: OdakState): JSONObject = JSONObject().apply {
+            put("blockedApps", JSONArray(s.blockedApps.toList()))
+            put("blockedSites", JSONArray(s.blockedSites))
+            put("keywords", JSONArray(s.keywords))
+            put("schedules", JSONArray(s.schedules.map {
+                JSONObject().put("id", it.id).put("name", it.name).put("start", it.startMin)
+                    .put("end", it.endMin).put("days", it.days).put("enabled", it.enabled)
+            }))
+            put("limits", JSONArray(s.limits.values.map {
+                JSONObject().put("pkg", it.pkg).put("minutes", it.minutes).put("opens", it.opens)
+            }))
+            put("strict", JSONObject().apply {
+                val c = s.strict
+                put("enabled", c.enabled); put("lockSession", c.lockSession); put("lockList", c.lockList)
+                put("lockRules", c.lockRules); put("lockSettings", c.lockSettings)
+                put("lockUninstall", c.lockUninstall); put("lockClock", c.lockClock); put("escape", c.escape.name)
+            })
+            s.focus?.let { put("focus", JSONObject().put("start", it.startAt).put("end", it.endAt)) }
+            put("focusHistory", JSONArray(s.focusHistory.takeLast(300).map {
+                JSONObject().put("start", it.startAt).put("planned", it.plannedEndAt).put("ended", it.endedAt)
+            }))
+            put("allowances", JSONObject(s.allowances.mapValues { it.value }))
+            s.unlockRequestAt?.let { put("unlockRequestAt", it) }
+            put("strictPausedUntil", s.strictPausedUntil)
+            put("siteFilterEnabled", s.siteFilterEnabled)
+            put("message", s.message)
+            put("attempts", JSONObject().apply {
+                s.attempts.forEach { (day, m) -> put(day, JSONObject(m.mapValues { it.value })) }
+            })
+            put("onboardingDone", s.onboardingDone)
+        }
+
+        fun fromJson(o: JSONObject): OdakState {
+            fun JSONArray?.strings(): List<String> =
+                if (this == null) emptyList() else List(length()) { getString(it) }
+            fun JSONArray?.objects(): List<JSONObject> =
+                if (this == null) emptyList() else List(length()) { getJSONObject(it) }
+            fun JSONObject?.longMap(): Map<String, Long> =
+                if (this == null) emptyMap() else keys().asSequence().associateWith { getLong(it) }
+
+            val st = o.optJSONObject("strict")
+            return OdakState(
+                blockedApps = o.optJSONArray("blockedApps").strings().toSet(),
+                blockedSites = o.optJSONArray("blockedSites").strings(),
+                keywords = o.optJSONArray("keywords").strings(),
+                schedules = o.optJSONArray("schedules").objects().map {
+                    Schedule(it.getString("id"), it.getString("name"), it.getInt("start"),
+                        it.getInt("end"), it.getInt("days"), it.optBoolean("enabled", true))
+                },
+                limits = o.optJSONArray("limits").objects().associate {
+                    it.getString("pkg") to AppLimit(it.getString("pkg"), it.optInt("minutes"), it.optInt("opens"))
+                },
+                strict = if (st == null) StrictConfig() else StrictConfig(
+                    enabled = st.optBoolean("enabled"),
+                    lockSession = st.optBoolean("lockSession", true),
+                    lockList = st.optBoolean("lockList", true),
+                    lockRules = st.optBoolean("lockRules", true),
+                    lockSettings = st.optBoolean("lockSettings", true),
+                    lockUninstall = st.optBoolean("lockUninstall", true),
+                    lockClock = st.optBoolean("lockClock", false),
+                    escape = runCatching { EscapeMode.valueOf(st.optString("escape")) }.getOrDefault(EscapeMode.WAIT),
+                ),
+                focus = o.optJSONObject("focus")?.let { FocusSession(it.getLong("start"), it.getLong("end")) },
+                focusHistory = o.optJSONArray("focusHistory").objects().map {
+                    FocusRecord(it.getLong("start"), it.getLong("planned"), it.getLong("ended"))
+                },
+                allowances = o.optJSONObject("allowances").longMap(),
+                unlockRequestAt = if (o.has("unlockRequestAt")) o.getLong("unlockRequestAt") else null,
+                strictPausedUntil = o.optLong("strictPausedUntil"),
+                siteFilterEnabled = o.optBoolean("siteFilterEnabled"),
+                message = o.optString("message", OdakState().message),
+                attempts = o.optJSONObject("attempts")?.let { a ->
+                    a.keys().asSequence().associateWith { day ->
+                        val m = a.getJSONObject(day)
+                        m.keys().asSequence().associateWith { m.getInt(it) }
+                    }
+                } ?: emptyMap(),
+                onboardingDone = o.optBoolean("onboardingDone"),
+            )
+        }
+    }
+}

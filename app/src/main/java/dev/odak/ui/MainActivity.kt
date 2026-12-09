@@ -1,0 +1,171 @@
+package dev.odak.ui
+
+import android.app.Activity
+import android.net.VpnService
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odak.OdakApp
+import dev.odak.core.Permissions
+import dev.odak.service.DnsVpnService
+import dev.odak.ui.screens.BlocksScreen
+import dev.odak.ui.screens.FocusScreen
+import dev.odak.ui.screens.SchedulesScreen
+import dev.odak.ui.screens.SetupScreen
+import dev.odak.ui.screens.StatsScreen
+import dev.odak.ui.screens.StrictScreen
+import dev.odak.ui.screens.TodayScreen
+import dev.odak.ui.theme.C
+import dev.odak.ui.theme.OdakTheme
+
+enum class Tab(val label: String, val icon: ImageVector) {
+    TODAY("Bugün", Icons.Outlined.Home),
+    BLOCKS("Engeller", Icons.Outlined.Shield),
+    SCHEDULES("Programlar", Icons.Outlined.CalendarMonth),
+    STATS("Özet", Icons.Outlined.BarChart),
+}
+
+enum class Sub { FOCUS, STRICT, SETUP }
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { OdakTheme { Root() } }
+    }
+}
+
+/** Ekrana dönüldüğünde artan sayaç; izin durumlarını yeniden okumak için. */
+@Composable
+fun rememberResumeTick(): Int {
+    var tick by remember { mutableIntStateOf(0) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    return tick
+}
+
+@Composable
+private fun Root() {
+    val app = OdakApp.instance
+    val context = LocalContext.current
+    val state by app.store.state.collectAsStateWithLifecycle()
+    val resume = rememberResumeTick()
+    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    var sub by rememberSaveable { mutableStateOf<Sub?>(null) }
+
+    val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            app.store.update { it.copy(siteFilterEnabled = true) }
+            DnsVpnService.start(context)
+        }
+    }
+    val requestVpn: () -> Unit = {
+        val intent = VpnService.prepare(context)
+        if (intent != null) vpnLauncher.launch(intent) else {
+            app.store.update { it.copy(siteFilterEnabled = true) }
+            DnsVpnService.start(context)
+        }
+    }
+
+    val needsSetup = remember(resume, state.onboardingDone) {
+        !state.onboardingDone || !Permissions.accessibility(context) || !Permissions.usageAccess(context)
+    }
+    val showSetup = sub == Sub.SETUP || !state.onboardingDone
+
+    BackHandler(enabled = sub != null || tab != Tab.TODAY) {
+        if (sub != null) sub = null else tab = Tab.TODAY
+    }
+
+    Box(Modifier.fillMaxSize().background(C.Bg).safeDrawingPadding()) {
+        when {
+            showSetup -> SetupScreen(resume, requestVpn) {
+                app.store.update { it.copy(onboardingDone = true) }
+                sub = null
+            }
+            sub == Sub.FOCUS -> FocusScreen(state, onBack = { sub = null }, onStrict = { sub = Sub.STRICT })
+            sub == Sub.STRICT -> StrictScreen(state, onBack = { sub = null })
+            else -> Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    when (tab) {
+                        Tab.TODAY -> TodayScreen(
+                            state = state,
+                            needsSetup = needsSetup,
+                            onFocus = { sub = Sub.FOCUS },
+                            onStrict = { sub = Sub.STRICT },
+                            onSetup = { sub = Sub.SETUP },
+                            onStats = { tab = Tab.STATS },
+                            onSchedules = { tab = Tab.SCHEDULES },
+                        )
+                        Tab.BLOCKS -> BlocksScreen(state, requestVpn)
+                        Tab.SCHEDULES -> SchedulesScreen(state)
+                        Tab.STATS -> StatsScreen(state)
+                    }
+                }
+                BottomBar(tab) { tab = it }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(C.Nav)) {
+        HorizontalDivider(color = C.Line)
+        Row(Modifier.fillMaxWidth().height(68.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Tab.entries.forEach { t ->
+                val color = if (t == selected) C.Mint else C.Muted
+                Column(
+                    Modifier.weight(1f).height(68.dp).clickable { onSelect(t) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(t.icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+                    Text(t.label, fontSize = 11.sp, color = color)
+                }
+            }
+        }
+    }
+}

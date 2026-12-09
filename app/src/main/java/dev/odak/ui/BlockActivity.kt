@@ -1,0 +1,166 @@
+package dev.odak.ui
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.odak.OdakApp
+import dev.odak.core.Rules
+import dev.odak.core.Stats
+import dev.odak.ui.theme.C
+import dev.odak.ui.theme.OdakTheme
+import kotlinx.coroutines.delay
+
+/** Engelli bir uygulama ya da site açıldığında gösterilen tam ekran. */
+class BlockActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        render(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        render(intent)
+    }
+
+    private fun render(i: Intent) {
+        val pkg = i.getStringExtra(EXTRA_PKG) ?: ""
+        val key = i.getStringExtra(EXTRA_KEY) ?: pkg
+        val site = i.getStringExtra(EXTRA_SITE)
+        val title = i.getStringExtra(EXTRA_TITLE) ?: ""
+        val until = i.getLongExtra(EXTRA_UNTIL, 0L)
+        setContent {
+            OdakTheme {
+                BlockScreen(pkg, key, site, title, until, onHome = ::goHome, onAllowed = ::finish)
+            }
+        }
+    }
+
+    private fun goHome() {
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    companion object {
+        const val EXTRA_PKG = "pkg"
+        const val EXTRA_KEY = "key"
+        const val EXTRA_SITE = "site"
+        const val EXTRA_TITLE = "title"
+        const val EXTRA_UNTIL = "until"
+        const val EXTRA_KIND = "kind"
+    }
+}
+
+@Composable
+private fun BlockScreen(
+    pkg: String, key: String, site: String?, title: String, until: Long,
+    onHome: () -> Unit, onAllowed: () -> Unit,
+) {
+    val app = OdakApp.instance
+    val state = app.store.current
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(1000); value = System.currentTimeMillis() } }
+    val attempts = remember { app.store.attemptsToday(key) }
+    val label = remember(pkg) { if (site != null) site else app.catalog.label(pkg) }
+    var waitLeft by remember { mutableIntStateOf(-1) }
+    val canAsk = site == null && pkg.isNotEmpty() && !Rules.strictLocked(state, now)
+
+    BackHandler { onHome() }
+
+    if (waitLeft > 0) {
+        androidx.compose.runtime.LaunchedEffect(waitLeft) {
+            delay(1000)
+            waitLeft -= 1
+            if (waitLeft == 0) {
+                app.actions.grantAllowance(pkg)
+                onAllowed()
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF0B0D12)).safeDrawingPadding().padding(horizontal = 28.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        Spacer(Modifier.size(24.dp))
+        Box {
+            if (site == null) AppIcon(pkg, 96.dp)
+            else Box(Modifier.size(96.dp).clip(RoundedCornerShape(26.dp)).background(C.Surface), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Language, null, tint = C.Muted, modifier = Modifier.size(44.dp))
+            }
+            Box(
+                Modifier.align(Alignment.BottomEnd).offset(10.dp, 10.dp).size(40.dp).clip(CircleShape)
+                    .background(Color(0xFF0B0D12)).padding(4.dp).clip(CircleShape).background(C.Amber),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.Lock, null, tint = Color(0xFF0B0D12), modifier = Modifier.size(18.dp)) }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$label şu an engelli", fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
+            val untilText = if (until > now) {
+                val t = java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault())
+                " %02d:%02d'e kadar açık.".format(t.hour, t.minute)
+            } else ""
+            Text(title + untilText, fontSize = 15.sp, color = C.Muted, textAlign = TextAlign.Center)
+        }
+        OdakCard(color = Color(0xFF151A21), radius = 18.dp) {
+            Text(state.message, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151A21)).padding(14.dp)) {
+                Text("$attempts.", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Amber)
+                Text("bugünkü deneme", fontSize = 12.sp, color = C.Muted)
+            }
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151A21)).padding(14.dp)) {
+                Text(if (until > now) Stats.duration(until - now) else "–", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("engelin bitmesine", fontSize = 12.sp, color = C.Muted)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        PrimaryButton("Ana ekrana dön", onClick = onHome)
+        if (canAsk) {
+            SecondaryButton(
+                if (waitLeft > 0) "$waitLeft sn bekle…" else "5 dakika izin iste (30 sn bekleme)",
+                enabled = waitLeft <= 0,
+                onClick = { waitLeft = 30 },
+            )
+            Text("İzin bitince engel kendiliğinden geri gelir.", fontSize = 12.sp, color = C.Muted)
+        } else if (site == null) {
+            Text("Sıkı mod açıkken izin istenemez.", fontSize = 12.sp, color = C.Muted)
+        }
+    }
+}

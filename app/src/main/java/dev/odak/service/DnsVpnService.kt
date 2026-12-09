@@ -1,0 +1,177 @@
+package dev.odak.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.VpnService
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import dev.odak.OdakApp
+import dev.odak.core.Rules
+import dev.odak.ui.MainActivity
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+
+/**
+ * Yerel DNS filtresi. VPN yalnızca sahte bir DNS sunucusunun (10.111.222.2) adresini yönlendirir,
+ * yani telefonun diğer trafiği VPN'e hiç girmez. Gelen DNS sorgusu engelli bir alan adı içinse
+ * NXDOMAIN ("böyle bir alan adı yok") yanıtı döner, değilse sorgu gerçek DNS sunucusuna iletilir.
+ */
+class DnsVpnService : VpnService() {
+    private var tun: ParcelFileDescriptor? = null
+    private var reader: Thread? = null
+    private val pool = Executors.newFixedThreadPool(4)
+    @Volatile private var stopping = false
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            shutdown()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        if (tun == null) establish()
+        return START_STICKY
+    }
+
+    private fun establish() {
+        val pfd = Builder()
+            .setSession("Odak site filtresi")
+            .addAddress(VPN_ADDRESS, 32)
+            .addDnsServer(DNS_ADDRESS)
+            .addRoute(DNS_ADDRESS, 32)
+            .addDisallowedApplication(packageName)
+            .setBlocking(true)
+            .establish()
+        if (pfd == null) {
+            Log.w(TAG, "VPN kurulamadı (izin yok)")
+            stopSelf()
+            return
+        }
+        tun = pfd
+        running = true
+        stopping = false
+        val input = FileInputStream(pfd.fileDescriptor)
+        val output = FileOutputStream(pfd.fileDescriptor)
+        reader = Thread({ readLoop(input, output) }, "odak-dns").apply { start() }
+    }
+
+    private fun readLoop(input: FileInputStream, output: FileOutputStream) {
+        val buf = ByteArray(32767)
+        while (!stopping) {
+            val n = try { input.read(buf) } catch (e: Exception) { break }
+            if (n <= 0) continue
+            val packet = buf.copyOf(n)
+            val q = DnsPacket.parseQuery(packet) ?: continue
+            pool.execute { answer(q, output) }
+        }
+    }
+
+    private fun answer(q: DnsPacket.Query, output: FileOutputStream) {
+        val s = OdakApp.instance.store.current
+        val now = System.currentTimeMillis()
+        val reply: ByteArray? = if (q.name != null && Rules.domainBlocked(s, q.name, now)) {
+            val site = s.blockedSites.firstOrNull { q.name == it || q.name.endsWith(".$it") } ?: q.name
+            OdakApp.instance.store.recordAttempt("site:$site", now)
+            DnsPacket.nxdomain(q.dns)
+        } else {
+            forward(q.dns)
+        }
+        reply ?: return
+        val ip = DnsPacket.buildUdpReply(q, reply)
+        synchronized(output) {
+            try { output.write(ip) } catch (e: Exception) { Log.w(TAG, "yazılamadı", e) }
+        }
+    }
+
+    private fun forward(dns: ByteArray): ByteArray? {
+        for (upstream in UPSTREAMS) {
+            try {
+                DatagramSocket().use { sock ->
+                    protect(sock)
+                    sock.soTimeout = 4000
+                    sock.send(DatagramPacket(dns, dns.size, InetSocketAddress(InetAddress.getByName(upstream), 53)))
+                    val resp = ByteArray(4096)
+                    val p = DatagramPacket(resp, resp.size)
+                    sock.receive(p)
+                    return resp.copyOf(p.length)
+                }
+            } catch (e: Exception) {
+                Log.d(TAG, "upstream $upstream başarısız: ${e.message}")
+            }
+        }
+        return null
+    }
+
+    private fun shutdown() {
+        stopping = true
+        running = false
+        try { tun?.close() } catch (_: Exception) {}
+        tun = null
+        reader?.interrupt()
+        reader = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    override fun onRevoke() {
+        shutdown()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        shutdown()
+        pool.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun notification(): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Site filtresi", NotificationManager.IMPORTANCE_MIN))
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setContentTitle("Odak site filtresi açık")
+            .setContentText("Engelli siteler odak ve program saatlerinde açılmaz")
+            .setContentIntent(open)
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        private const val TAG = "OdakVpn"
+        private const val CHANNEL = "vpn"
+        private const val ACTION_STOP = "dev.odak.STOP_VPN"
+        const val VPN_ADDRESS = "10.111.222.1"
+        const val DNS_ADDRESS = "10.111.222.2"
+        private val UPSTREAMS = listOf("1.1.1.1", "8.8.8.8")
+
+        @Volatile
+        var running = false
+            private set
+
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, DnsVpnService::class.java))
+        }
+
+        fun stop(context: Context) {
+            context.startService(Intent(context, DnsVpnService::class.java).setAction(ACTION_STOP))
+        }
+
+        /** Filtre açık olmalıysa ve izin hâlâ varsa yeniden başlatır. */
+        fun ensureRunning(context: Context) {
+            val s = OdakApp.instance.store.current
+            if (s.siteFilterEnabled && !running && prepare(context) == null) {
+                try { start(context) } catch (e: Exception) { Log.w(TAG, "başlatılamadı", e) }
+            }
+        }
+    }
+}

@@ -38,7 +38,11 @@ class DnsVpnService : VpnService() {
             stopSelf()
             return START_NOT_STICKY
         }
-        startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
+        } else {
+            startForeground(1, notification())
+        }
         if (tun == null) establish()
         return START_STICKY
     }
@@ -152,7 +156,7 @@ class DnsVpnService : VpnService() {
         private const val ACTION_STOP = "dev.odak.STOP_VPN"
         const val VPN_ADDRESS = "10.111.222.1"
         const val DNS_ADDRESS = "10.111.222.2"
-        private val UPSTREAMS = listOf("1.1.1.1", "8.8.8.8")
+        private val UPSTREAMS = listOf("1.1.1.1", "8.8.8.8", "2606:4700:4700::1111")
 
         @Volatile
         var running = false

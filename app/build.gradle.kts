@@ -19,8 +19,8 @@ android {
         applicationId = "dev.odak"
         minSdk = 33
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.3.0"
+        versionCode = 7
+        versionName = "0.3.1"
     }
 
     signingConfigs {

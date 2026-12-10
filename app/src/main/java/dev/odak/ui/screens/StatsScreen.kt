@@ -47,6 +47,7 @@ import dev.odak.data.OdakState
 import dev.odak.ui.AppIcon
 import dev.odak.ui.ChangeText
 import dev.odak.ui.OdakCard
+import dev.odak.ui.roundCount
 import dev.odak.ui.ProgressLine
 import dev.odak.ui.Segmented
 import dev.odak.ui.SectionTitle
@@ -161,7 +162,7 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
                         }
                         ProgressLine(a.ms.toFloat() / max, C.Palette[i % C.Palette.size], 5.dp)
                         Row {
-                            val opens = if (r.period == Period.DAY) a.opens.roundToInt().toString() else "%.1f".format(a.opens)
+                            val opens = roundCount(a.opens)
                             Text("$opens kez açıldı" + perDay(r), fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f))
                             ChangeText(a.change, 11)
                         }

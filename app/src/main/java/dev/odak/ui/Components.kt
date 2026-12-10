@@ -208,3 +208,10 @@ fun Context.lockedToast(what: String = "Bu değişiklik") {
 }
 
 fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+/** Ortalama sayıyı tam sayıya yuvarlar; 0 ile 1 arası "<1" olur. */
+fun roundCount(v: Double): String = when {
+    v <= 0.0 -> "0"
+    v < 0.5 -> "<1"
+    else -> kotlin.math.round(v).toLong().toString()
+}

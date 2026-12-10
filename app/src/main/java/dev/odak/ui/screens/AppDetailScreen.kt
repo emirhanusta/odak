@@ -46,6 +46,7 @@ import dev.odak.data.OdakState
 import dev.odak.ui.AppIcon
 import dev.odak.ui.ChangeText
 import dev.odak.ui.OdakCard
+import dev.odak.ui.roundCount
 import dev.odak.ui.OdakSwitch
 import dev.odak.ui.SectionTitle
 import dev.odak.ui.Segmented
@@ -108,7 +109,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile(Modifier.weight(1f), if (r.period == Period.DAY) r.opens.toString() else "%.1f".format(r.opensPerDay),
+            Tile(Modifier.weight(1f), if (r.period == Period.DAY) r.opens.toString() else roundCount(r.opensPerDay),
                 if (r.period == Period.DAY) "açılış" else "açılış / gün")
             Tile(Modifier.weight(1f), "%${r.sharePct}", "ekran süresindeki payı")
             Tile(Modifier.weight(1f), r.attempts.toString(), "engellenen deneme", if (r.attempts > 0) C.Amber else C.Text)

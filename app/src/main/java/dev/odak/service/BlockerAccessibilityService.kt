@@ -45,6 +45,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         running = true
+        instance = this
         ignored = UsageReader.ignoredPackages(this)
         keyboards = getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
         handler.postDelayed(tick, TICK_MS)
@@ -52,6 +53,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         running = false
+        instance = null
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -117,6 +119,8 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (!sameAttempt) app.store.recordAttempt(key, now)
         // Önce Ana ekrana basmıyoruz: Android, Ana ekran tuşundan sonraki ~5 sn içinde arka plandan
         // açılan ekranları engeller ve engel ekranı hiç görünmez. Engel ekranı uygulamanın üstünü kapatır.
+        // Tarayıcıda engelli sayfadan bir geri git; yoksa tarayıcı her açılışta aynı sayfada kalıp yeniden engellenir.
+        if (site != null) performGlobalAction(GLOBAL_ACTION_BACK)
         val s = app.store.current
         val intent = Intent(this, BlockActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
@@ -165,6 +169,12 @@ class BlockerAccessibilityService : AccessibilityService() {
         @Volatile
         var running = false
             private set
+
+        @Volatile
+        private var instance: BlockerAccessibilityService? = null
+
+        /** Gerçek Ana ekran tuşu; engel ekranından çıkarken alttaki uygulamaya dönülmesini önler. */
+        fun pressHome(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_HOME) ?: false
 
         private val INSTALLERS = setOf(
             "com.google.android.packageinstaller", "com.android.packageinstaller",

@@ -72,8 +72,11 @@ class BlockActivity : ComponentActivity() {
     }
 
     private fun goHome() {
-        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        finish()
+        if (!dev.odak.service.BlockerAccessibilityService.pressHome()) {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        // Önce ana ekran öne gelsin, sonra kapan; hemen kapanınca alttaki engelli uygulama geri geliyordu.
+        window.decorView.postDelayed({ finish() }, 400)
     }
 
     companion object {

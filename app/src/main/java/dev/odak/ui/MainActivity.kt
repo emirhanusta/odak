@@ -48,6 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odak.OdakApp
 import dev.odak.core.Permissions
 import dev.odak.service.DnsVpnService
+import dev.odak.core.Period
+import dev.odak.ui.screens.AppDetailScreen
 import dev.odak.ui.screens.BlocksScreen
 import dev.odak.ui.screens.FocusScreen
 import dev.odak.ui.screens.SchedulesScreen
@@ -95,6 +97,7 @@ private fun Root() {
     val resume = rememberResumeTick()
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var sub by rememberSaveable { mutableStateOf<Sub?>(null) }
+    var detail by rememberSaveable { mutableStateOf<Pair<String, Period>?>(null) }
 
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
@@ -115,8 +118,8 @@ private fun Root() {
     }
     val showSetup = sub == Sub.SETUP || !state.onboardingDone
 
-    BackHandler(enabled = sub != null || tab != Tab.TODAY) {
-        if (sub != null) sub = null else tab = Tab.TODAY
+    BackHandler(enabled = detail != null || sub != null || tab != Tab.TODAY) {
+        if (detail != null) detail = null else if (sub != null) sub = null else tab = Tab.TODAY
     }
 
     Box(Modifier.fillMaxSize().background(C.Bg).safeDrawingPadding()) {
@@ -125,6 +128,7 @@ private fun Root() {
                 app.store.update { it.copy(onboardingDone = true) }
                 sub = null
             }
+            detail != null -> detail?.let { (pkg, p) -> AppDetailScreen(pkg, state, p) { detail = null } }
             sub == Sub.FOCUS -> FocusScreen(state, onBack = { sub = null }, onStrict = { sub = Sub.STRICT })
             sub == Sub.STRICT -> StrictScreen(state, onBack = { sub = null })
             else -> Column(Modifier.fillMaxSize()) {
@@ -141,7 +145,7 @@ private fun Root() {
                         )
                         Tab.BLOCKS -> BlocksScreen(state, requestVpn)
                         Tab.SCHEDULES -> SchedulesScreen(state)
-                        Tab.STATS -> StatsScreen(state)
+                        Tab.STATS -> StatsScreen(state) { pkg, p -> detail = pkg to p }
                     }
                 }
                 BottomBar(tab) { tab = it }

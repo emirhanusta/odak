@@ -1,6 +1,7 @@
 package dev.odak.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,11 +59,12 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 @Composable
-fun StatsScreen(state: OdakState) {
+fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     val resume = rememberResumeTick()
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
     val report by produceState<StatsReport?>(null, period, resume) {
         value = null
         value = withContext(Dispatchers.IO) {
@@ -145,12 +147,12 @@ fun StatsScreen(state: OdakState) {
             }
         }
 
-        SectionTitle("Uygulamalar") { Text("önceki döneme göre", fontSize = 12.sp, color = C.Muted) }
+        SectionTitle("Uygulamalar") { Text("ayrıntı için dokun", fontSize = 12.sp, color = C.Muted) }
         OdakCard(padding = 16.dp, radius = 18.dp) {
             val max = r.apps.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
             if (r.apps.isEmpty()) Text("Bu dönemde kullanım yok.", color = C.Muted, fontSize = 13.sp)
-            r.apps.take(15).forEachIndexed { i, a ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            r.apps.take(if (showAll) r.apps.size else 15).forEachIndexed { i, a ->
+                Row(Modifier.clickable { onApp(a.pkg, r.period) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppIcon(a.pkg, 38.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row {
@@ -164,8 +166,13 @@ fun StatsScreen(state: OdakState) {
                             ChangeText(a.change, 11)
                         }
                     }
+                    Text("›", fontSize = 18.sp, color = C.Muted)
                 }
             }
+            if (r.apps.size > 15) Text(if (showAll) "Daha az göster" else "Tümünü göster (${r.apps.size})",
+                color = C.Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.fillMaxWidth().clickable { showAll = !showAll }.padding(top = 4.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
 
         SectionTitle("Alışkanlıklar")

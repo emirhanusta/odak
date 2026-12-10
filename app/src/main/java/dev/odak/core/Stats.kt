@@ -194,12 +194,19 @@ object Stats {
         )
     }
 
-    private fun truncateHours(d: DaySummary, untilHour: Int): DaySummary {
+    internal fun truncateHours(d: DaySummary, untilHour: Int): DaySummary {
         val keep = d.hourly.take(untilHour + 1).sum()
         val ratio = if (d.total == 0L) 0.0 else keep.toDouble() / d.total
         return d.copy(
             hourly = d.hourly.mapIndexed { i, v -> if (i <= untilHour) v else 0L },
-            apps = d.apps.mapValues { (_, a) -> a.copy(ms = (a.ms * ratio).toLong(), opens = (a.opens * ratio).roundToInt()) },
+            apps = d.apps.mapValues { (pkg, a) ->
+                if (a.hourly.any { it > 0 }) a.copy(
+                    ms = a.hourly.take(untilHour + 1).sum(),
+                    hourly = a.hourly.mapIndexed { i, v -> if (i <= untilHour) v else 0L },
+                    opens = d.starts.count { (p, m) -> p == pkg && m < (untilHour + 1) * 60 },
+                )
+                else a.copy(ms = (a.ms * ratio).toLong(), opens = (a.opens * ratio).roundToInt())
+            },
         )
     }
 

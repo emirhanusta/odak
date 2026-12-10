@@ -79,30 +79,36 @@ fun SetupScreen(resume: Int, requestVpn: () -> Unit, onDone: () -> Unit) {
         ) { open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
 
         Step(
-            2, "Kısıtlı ayarlara izin ver", "Android 13, mağaza dışından kurulan uygulamaların erişilebilirlik iznini kilitler. " +
-                "Açılan sayfada sağ üstteki ⋮ menüsünden \"Kısıtlı ayarlara izin ver\" seçeneğine dokun. " +
-                "Seçenek görünmüyorsa önce 3. adımı dene; reddedilince menüde belirir.",
+            2, "Erişilebilirliği bir kez dene", "Ayarlarda \"Yüklü uygulamalar\" (veya \"İndirilen uygulamalar\") altında Odak'a dokun. " +
+                "Anahtar gri ise ya da \"Kısıtlanmış ayar\" uyarısı çıkarsa Tamam de ve geri dön; bu deneme 3. adımdaki menüyü açar.",
+            access, "Erişilebilirlik ayarlarını aç",
+        ) { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+
+        Step(
+            3, "Kısıtlı ayarlara izin ver", "Android 13 mağaza dışından kurulan uygulamaların erişilebilirlik iznini kilitler. " +
+                "Açılan uygulama bilgisi sayfasında sağ üstteki ⋮ menüsüne dokun, \"Kısıtlı ayarlara izin ver\" seç ve kilidi onayla. " +
+                "Menü görünmüyorsa önce 2. adımı yap.",
             access, "Uygulama bilgisini aç",
         ) { open(appDetails) }
 
         Step(
-            3, "Erişilebilirlik servisi", "Engelli bir uygulama veya site açıldığı anda engelleme ekranını göstermek için. " +
-                "Listede \"Yüklü uygulamalar\" altında Odak'ı bul ve aç.",
-            access, "Ayarları aç",
+            4, "Erişilebilirlik servisini aç", "Şimdi Odak'ın anahtarı açılabilir olmalı. Aç ve izni onayla. " +
+                "Engelli bir uygulama veya site açıldığı anda engelleme ekranını göstermek için gerekli.",
+            access, "Erişilebilirlik ayarlarını aç",
         ) { open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
-        Step(4, "Bildirimler", "Site filtresinin açık olduğunu gösteren kalıcı bildirim için.", notif, "İzin ver") {
+        Step(5, "Bildirimler", "Site filtresinin açık olduğunu gösteren kalıcı bildirim için.", notif, "İzin ver") {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        Step(5, "Site filtresi (VPN)", "Siteleri engellemek için telefonda yerel bir VPN açılır. Yalnızca DNS sorguları süzülür.", vpn,
+        Step(6, "Site filtresi (VPN)", "Siteleri engellemek için telefonda yerel bir VPN açılır. Yalnızca DNS sorguları süzülür.", vpn,
             "Filtreyi aç", optional = true) { requestVpn() }
 
-        Step(6, "Pil kısıtlamasını kaldır", "Telefonun Odak'ı arka planda kapatmaması için.", battery, "Ayarları aç", optional = true) {
+        Step(7, "Pil kısıtlamasını kaldır", "Telefonun Odak'ı arka planda kapatmaması için.", battery, "Ayarları aç", optional = true) {
             open(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")))
         }
 
-        Step(7, "Kaldırma koruması", "Sıkı mod açıkken Odak'ın kolayca silinmesini önler (cihaz yöneticisi).", admin,
+        Step(8, "Kaldırma koruması", "Sıkı mod açıkken Odak'ın kolayca silinmesini önler (cihaz yöneticisi).", admin,
             "Etkinleştir", optional = true) {
             open(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, ComponentName(context, OdakAdminReceiver::class.java))

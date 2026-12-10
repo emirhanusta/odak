@@ -28,12 +28,18 @@ data class DaySummary(
     val longestStart: Long,
     /** Her açılışın "pkg@dakika" kaydı (engel sonrası geri dönme analizi için). */
     val starts: List<Pair<String, Int>>,
+    val version: Int = VERSION,
 ) {
     val total: Long get() = apps.values.sumOf { it.ms }
     val opens: Int get() = apps.values.sumOf { it.opens }
 }
 
-data class AppDay(val ms: Long, val opens: Int)
+/** Bir uygulamanın bir gündeki kullanımı. [hourly] saat başına ms (24), [longestMs] en uzun kesintisiz oturum. */
+data class AppDay(val ms: Long, val opens: Int, val hourly: List<Long> = EMPTY_HOURS, val longestMs: Long = 0L)
+
+val EMPTY_HOURS: List<Long> = List(24) { 0L }
+
+const val VERSION = 2
 
 class SummaryStore(context: Context, private val usage: UsageReader) {
     private val file = File(context.filesDir, "summaries.json")
@@ -54,7 +60,9 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
             when {
                 d.isAfter(today) -> Unit
                 d == today -> out += compute(d, System.currentTimeMillis())
-                all.containsKey(d) -> out += all.getValue(d)
+                // v2 öncesi kayıtlarda uygulama başına saatlik veri yok; Android verisi duruyorsa yeniden hesapla.
+                all.containsKey(d) && (all.getValue(d).version >= VERSION || !d.isAfter(today.minusDays(10))) ->
+                    out += all.getValue(d)
                 // Android olayları ~10 gün tutar; daha eskisini hesaplamaya çalışmayız.
                 d.isAfter(today.minusDays(10)) -> {
                     val s = compute(d, startOf(d.plusDays(1)))
@@ -76,17 +84,22 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
         val start = startOf(d)
         val slice: UsageSlice = usage.read(start, end)
         val hourly = LongArray(24)
+        val appHourly = mutableMapOf<String, LongArray>()
         for (s in slice.sessions) {
+            val ah = appHourly.getOrPut(s.pkg) { LongArray(24) }
             var t = s.start
             while (t < s.end) {
                 val h = Instant.ofEpochMilli(t).atZone(zone).hour
                 val hourEnd = start + (h + 1) * 3_600_000L
                 val segEnd = minOf(s.end, hourEnd.coerceAtLeast(t + 1))
                 hourly[h] += segEnd - t
+                ah[h] += segEnd - t
                 t = segEnd
             }
         }
-        val apps = slice.sessions.groupBy { it.pkg }.mapValues { (_, v) -> AppDay(v.sumOf { it.millis }, v.size) }
+        val apps = slice.sessions.groupBy { it.pkg }.mapValues { (p, v) ->
+            AppDay(v.sumOf { it.millis }, v.size, appHourly.getValue(p).toList(), v.maxOf { it.millis })
+        }
         fun minuteOf(t: Long): Int = ((t - start) / 60_000L).toInt()
         val dayUse = slice.sessions.filter { minuteOf(it.start) >= 4 * 60 }
         val first = dayUse.minByOrNull { it.start }
@@ -138,7 +151,10 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
     }
 
     private fun toJson(s: DaySummary) = JSONObject().apply {
-        put("apps", JSONObject().apply { s.apps.forEach { (p, a) -> put(p, JSONArray(listOf(a.ms, a.opens))) } })
+        put("v", s.version)
+        put("apps", JSONObject().apply {
+            s.apps.forEach { (p, a) -> put(p, JSONArray(listOf(a.ms, a.opens, a.longestMs, JSONArray(a.hourly)))) }
+        })
         put("hourly", JSONArray(s.hourly))
         put("unlocks", s.unlocks)
         put("first", s.firstUseMin)
@@ -157,7 +173,9 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
         return DaySummary(
             date = d,
             apps = appsO.keys().asSequence().associateWith {
-                val a = appsO.getJSONArray(it); AppDay(a.getLong(0), a.getInt(1))
+                val a = appsO.getJSONArray(it)
+                val h = a.optJSONArray(3)
+                AppDay(a.getLong(0), a.getInt(1), if (h != null && h.length() == 24) List(24) { i -> h.getLong(i) } else EMPTY_HOURS, a.optLong(2))
             },
             hourly = List(24) { hourlyA.getLong(it) },
             unlocks = o.optInt("unlocks"),
@@ -170,6 +188,7 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
             starts = List(startsA.length()) {
                 val v = startsA.getString(it); v.substringBeforeLast('@') to v.substringAfterLast('@').toInt()
             },
+            version = o.optInt("v", 1),
         )
     }
 }

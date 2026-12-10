@@ -52,6 +52,16 @@ class BlockerAccessibilityService : AccessibilityService() {
         instance = this
         ignored = UsageReader.ignoredPackages(this)
         keyboards = getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
+        // Ön plan servisi olunca telefonun bellek yöneticisi (ör. ColorOS) Odak'ı arka planda kapatmaz.
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                startForeground(Notices.GUARD_ID, Notices.guard(this), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(Notices.GUARD_ID, Notices.guard(this))
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("Odak", "ön plan servisi başlatılamadı", e)
+        }
         handler.postDelayed(tick, TICK_MS)
     }
 
@@ -106,8 +116,9 @@ class BlockerAccessibilityService : AccessibilityService() {
             if (fromTick) app.usage.invalidate()
             app.usage.today(now)
         } else null
-        val reason = Rules.appReason(s, pkg, now, usage) ?: return
-        block(pkg, reason, site = null)
+        val reason = Rules.appReason(s, pkg, now, usage)
+        if (reason != null) block(pkg, reason, site = null)
+        else if (usage != null) Notices.checkLimit(this, pkg, usage)
     }
 
     private fun checkBrowser(pkg: String) {

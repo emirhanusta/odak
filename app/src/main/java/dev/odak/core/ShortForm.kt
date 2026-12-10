@@ -15,6 +15,8 @@ enum class ShortForm(
     val packages: List<String>,
     val viewIds: List<String> = emptyList(),
     val tabTexts: List<Pair<String, String>> = emptyList(),
+    /** Tam ekran video sayfalayıcısının etiketi: ilk video izlenir, başka videoya kaydırılınca geri çıkılır. */
+    val pagerTag: String? = null,
     val hint: String = "$app açık kalır",
 ) {
     YOUTUBE_SHORTS(
@@ -33,11 +35,17 @@ enum class ShortForm(
         tabTexts = listOf("Sana özel" to "Takip edilenler", "For you" to "Following"),
         hint = "Takip edilenler akışına geçirilir",
     ),
+    X_VIDEO_SCROLL(
+        "x_video_scroll", "X · Video kaydırma", "X",
+        listOf("com.twitter.android"),
+        pagerTag = "ImmersiveVideo",
+        hint = "Açtığın video oynar, kaydırınca çıkarılırsın",
+    ),
     ;
 
     companion object {
-        private val byPackage = entries.flatMap { sf -> sf.packages.map { it to sf } }.toMap()
-        fun forPackage(pkg: String): ShortForm? = byPackage[pkg]
+        private val byPackage = entries.flatMap { sf -> sf.packages.map { it to sf } }.groupBy({ it.first }, { it.second })
+        fun forPackage(pkg: String): List<ShortForm> = byPackage[pkg].orEmpty()
         fun byKey(key: String): ShortForm? = entries.firstOrNull { it.key == key }
     }
 }

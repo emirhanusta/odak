@@ -88,7 +88,7 @@ class RulesTest {
         val focusOnly = s.copy(shortsAlways = false, schedules = listOf(work))
         assertFalse(Rules.shortsBlocked(focusOnly, yt, now))
         assertTrue(Rules.shortsBlocked(focusOnly, yt, at(2026, 12, 7, 10, 0)))
-        assertEquals(yt, dev.odak.core.ShortForm.forPackage("com.google.android.youtube"))
+        assertEquals(listOf(yt), dev.odak.core.ShortForm.forPackage("com.google.android.youtube"))
     }
 
     @Test fun domainNormalization() {

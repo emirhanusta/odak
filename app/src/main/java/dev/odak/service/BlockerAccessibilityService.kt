@@ -95,9 +95,11 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
 
         if (s.shortsBlocked.isNotEmpty() && now - lastShortsCheckAt > 400 && now - lastShortsBackAt > 1200) {
-            ShortForm.forPackage(pkg)?.let { sf ->
-                lastShortsCheckAt = now
+            val forms = ShortForm.forPackage(pkg)
+            if (forms.isNotEmpty()) lastShortsCheckAt = now
+            for (sf in forms) {
                 if (Rules.shortsBlocked(s, sf, now)) checkShorts(pkg, sf, now)
+                if (now - lastShortsBackAt <= 1200) break // bu turda zaten bir işlem yapıldı
             }
         }
 
@@ -135,6 +137,10 @@ class BlockerAccessibilityService : AccessibilityService() {
     private fun checkShorts(pkg: String, sf: ShortForm, now: Long) {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
+        if (sf.pagerTag != null) {
+            checkPager(root, sf, now)
+            return
+        }
         if (sf.tabTexts.isNotEmpty()) {
             // Sekme ekranı henüz çizilmemiş olabilir ve yeni olay gelmeyebilir: kısa aralıklarla birkaç kez daha bak.
             if (!switchTab(root, sf, now)) scheduleTabRecheck(pkg, sf)
@@ -154,6 +160,67 @@ class BlockerAccessibilityService : AccessibilityService() {
     }
 
     private var tabRechecks = 0
+    private var pagerFirst: String? = null
+    private var pagerSince = 0L
+
+    /**
+     * Tam ekran video sayfalayıcısında ilk açılan videonun kim tarafından paylaşıldığını hatırlar; ekrandaki
+     * paylaşan değişirse (bir sonraki videoya kaydırıldı) geri tuşuyla oynatıcıdan çıkar.
+     */
+    private fun checkPager(root: AccessibilityNodeInfo, sf: ShortForm, now: Long) {
+        val pager = root.findByTag(sf.pagerTag!!)
+        if (pager == null) {
+            pagerFirst = null
+            return
+        }
+        val id = root.visibleHandles().joinToString(" ")
+        if (id.isEmpty()) return
+        val first = pagerFirst
+        // Açılış animasyonu sürerken ekran değişebilir: ilk saniyede gördüğümüzü "ilk video" say.
+        if (first == null || now - pagerSince < 1000) {
+            if (first == null) pagerSince = now
+            pagerFirst = id
+            return
+        }
+        if (id == first) return
+        pagerFirst = null
+        lastShortsBackAt = now
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        if (now - lastShortsNoticeAt > 4000) {
+            lastShortsNoticeAt = now
+            app.store.recordAttempt("shorts:${sf.key}", now)
+            Toast.makeText(this, "Kaydırma kapalı: yalnızca açtığın video", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun AccessibilityNodeInfo.findByTag(tag: String): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(this)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 600) {
+            val n = queue.removeFirst()
+            visited++
+            if (n.viewIdResourceName == tag && n.isVisibleToUser) return n
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        return null
+    }
+
+    /** Ekranda görünen "@kullanıcı" yazıları, sıralı. */
+    private fun AccessibilityNodeInfo.visibleHandles(): List<String> {
+        val out = sortedSetOf<String>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(this)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 1500) {
+            val n = queue.removeFirst()
+            visited++
+            val t = n.text?.toString()
+            if (t != null && t.startsWith("@") && t.length > 1 && !t.contains(' ') && n.isVisibleToUser) out += t
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        return out.toList()
+    }
 
     private fun scheduleTabRecheck(pkg: String, sf: ShortForm) {
         if (tabRechecks >= 4) { tabRechecks = 0; return }

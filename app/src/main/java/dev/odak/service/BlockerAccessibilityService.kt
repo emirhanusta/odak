@@ -11,6 +11,7 @@ import android.widget.Toast
 import dev.odak.OdakApp
 import dev.odak.R
 import dev.odak.core.Rules
+import dev.odak.core.ShortForm
 import dev.odak.core.UsageReader
 import dev.odak.data.BlockReason
 import dev.odak.ui.BlockActivity
@@ -28,6 +29,9 @@ class BlockerAccessibilityService : AccessibilityService() {
     private var lastBlockKey: String? = null
     private var lastUrlCheckAt = 0L
     private var lastGuardAt = 0L
+    private var lastShortsCheckAt = 0L
+    private var lastShortsBackAt = 0L
+    private var lastShortsNoticeAt = 0L
     private lateinit var ignored: Set<String>
     private lateinit var keyboards: Set<String>
     private val appLabel by lazy { getString(R.string.app_name) }
@@ -80,6 +84,13 @@ class BlockerAccessibilityService : AccessibilityService() {
             guard(pkg)
         }
 
+        if (s.shortsBlocked.isNotEmpty() && now - lastShortsCheckAt > 400 && now - lastShortsBackAt > 1200) {
+            ShortForm.forPackage(pkg)?.let { sf ->
+                lastShortsCheckAt = now
+                if (Rules.shortsBlocked(s, sf, now)) checkShorts(pkg, sf, now)
+            }
+        }
+
         if (pkg in BROWSER_URL_BARS && now - lastUrlCheckAt > 700 &&
             (s.blockedSites.isNotEmpty() || s.keywords.isNotEmpty())
         ) {
@@ -107,6 +118,23 @@ class BlockerAccessibilityService : AccessibilityService() {
         val text = node.text?.toString() ?: return
         val match = Rules.urlBlocked(app.store.current, text, System.currentTimeMillis()) ?: return
         block(pkg, null, site = match)
+    }
+
+    /** Kısa video oynatıcısı ekrandaysa geri tuşuyla çıkar; uygulamanın geri kalanı açık kalır. */
+    private fun checkShorts(pkg: String, sf: ShortForm, now: Long) {
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != pkg) return
+        val visible = sf.viewIds.any { id ->
+            root.findAccessibilityNodeInfosByViewId("$pkg:id/$id").any { it.isVisibleToUser }
+        }
+        if (!visible) return
+        lastShortsBackAt = now
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        if (now - lastShortsNoticeAt > 4000) {
+            lastShortsNoticeAt = now
+            app.store.recordAttempt("shorts:${sf.key}", now)
+            Toast.makeText(this, "${sf.title} engelli", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun block(pkg: String, reason: BlockReason?, site: String?) {

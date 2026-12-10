@@ -79,6 +79,18 @@ class RulesTest {
         assertFalse(Rules.strictLocked(s.copy(strictPausedUntil = now + 1), now))
     }
 
+    @Test fun shortsFollowTheAlwaysSwitch() {
+        val now = at(2026, 12, 7, 20, 0)
+        val yt = dev.odak.core.ShortForm.YOUTUBE_SHORTS
+        val s = OdakState(shortsBlocked = setOf("youtube"))
+        assertTrue(Rules.shortsBlocked(s, yt, now))
+        assertFalse(Rules.shortsBlocked(s, dev.odak.core.ShortForm.INSTAGRAM_REELS, now))
+        val focusOnly = s.copy(shortsAlways = false, schedules = listOf(work))
+        assertFalse(Rules.shortsBlocked(focusOnly, yt, now))
+        assertTrue(Rules.shortsBlocked(focusOnly, yt, at(2026, 12, 7, 10, 0)))
+        assertEquals(yt, dev.odak.core.ShortForm.forPackage("com.google.android.youtube"))
+    }
+
     @Test fun domainNormalization() {
         assertEquals("youtube.com", Rules.normalizeDomain("https://www.YouTube.com/watch?v=x"))
         assertNull(Rules.normalizeDomain("not a domain"))

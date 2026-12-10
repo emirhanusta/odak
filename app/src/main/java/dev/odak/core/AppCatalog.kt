@@ -34,6 +34,12 @@ class AppCatalog(private val context: Context) {
         }
     }
 
+    fun isInstalled(pkg: String): Boolean = try {
+        pm.getApplicationInfo(pkg, 0); true
+    } catch (e: PackageManager.NameNotFoundException) {
+        false
+    }
+
     fun icon(pkg: String): Bitmap? = icons[pkg] ?: try {
         pm.getApplicationIcon(pkg).toBitmap(96, 96).also { icons[pkg] = it }
     } catch (e: Exception) {

@@ -1,5 +1,7 @@
 package dev.odak.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import dev.odak.core.ShortForm
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,10 +79,14 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Text("Engeller", style = MaterialTheme.typography.headlineMedium)
         Segmented(
-            listOf("Uygulamalar · ${state.blockedApps.size}", "Siteler · ${state.blockedSites.size}"),
+            listOf("Uygulama · ${state.blockedApps.size}", "Site · ${state.blockedSites.size}", "Kısa video · ${state.shortsBlocked.size}"),
             tab,
         ) { tab = it }
-        if (tab == 0) AppsTab(state) else SitesTab(state, requestVpn)
+        when (tab) {
+            0 -> AppsTab(state)
+            1 -> SitesTab(state, requestVpn)
+            else -> ShortsTab(state)
+        }
     }
 }
 
@@ -332,5 +338,48 @@ private fun ColumnScope.SitesTab(state: OdakState, requestVpn: () -> Unit) {
             confirmButton = { TextButton(onClick = { app.actions.addKeyword(k); keywordDialog = false }) { Text("Ekle", color = C.Mint) } },
             dismissButton = { TextButton(onClick = { keywordDialog = false }) { Text("Vazgeç", color = C.Muted) } },
         )
+    }
+}
+
+@Composable
+private fun ColumnScope.ShortsTab(state: OdakState) {
+    val app = OdakApp.instance
+    val context = LocalContext.current
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Uygulamanın tamamını değil, yalnızca kısa video bölümünü engeller. Açıldığı anda geri çıkarılırsın; " +
+            "videolar, mesajlar ve akış çalışmaya devam eder.", fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
+        OdakCard(padding = 16.dp, radius = 18.dp) {
+            ShortForm.entries.forEach { sf ->
+                val installed = remember(sf) { sf.packages.any { p -> app.catalog.isInstalled(p) } }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AppIcon(sf.packages.firstOrNull { app.catalog.isInstalled(it) } ?: sf.packages.first(), 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(sf.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (installed) "${sf.app} açık kalır" else "${sf.app} yüklü değil", fontSize = 12.sp, color = C.Muted)
+                    }
+                    OdakSwitch(sf.key in state.shortsBlocked, { on ->
+                        if (!app.actions.setShortBlocked(sf.key, on)) context.lockedToast("engeli kaldırmak")
+                    })
+                }
+            }
+        }
+        OdakCard(padding = 16.dp, radius = 18.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Her zaman engelle", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(if (state.shortsAlways) "Günün her saati engelli."
+                        else "Yalnızca odak oturumu ve program saatlerinde engelli.",
+                        fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
+                }
+                OdakSwitch(state.shortsAlways, { on ->
+                    if (!app.actions.setShortsAlways(on)) context.lockedToast("engeli gevşetmek")
+                })
+            }
+        }
+        Text("TikTok gibi tamamen kısa videodan oluşan uygulamaları Uygulama sekmesinden engelleyebilirsin. " +
+            "Tarayıcıda Shorts için Site sekmesine \"shorts\" kelimesini ekle.",
+            fontSize = 12.sp, color = C.Muted, lineHeight = 17.sp)
+        Text("Not: YouTube veya Instagram arayüzünü değiştirirse engel bir güncellemeye kadar çalışmayabilir.",
+            fontSize = 12.sp, color = C.Muted, lineHeight = 17.sp)
     }
 }

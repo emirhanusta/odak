@@ -96,6 +96,10 @@ object Rules {
     }
 
     /** Alan adı engelli mi? Engelleme yalnızca odak oturumu veya program açıkken geçerli. */
+    /** Bu kısa video bölümü şu an engelli mi? */
+    fun shortsBlocked(s: OdakState, sf: ShortForm, now: Long): Boolean =
+        sf.key in s.shortsBlocked && (s.shortsAlways || blockingActive(s, now))
+
     /** Site ve kelime engeli şu an geçerli mi? */
     fun sitesActive(s: OdakState, now: Long): Boolean = s.sitesAlways || blockingActive(s, now)
 
@@ -167,6 +171,18 @@ class Actions(private val store: Store) {
     fun setBlockedApp(pkg: String, blocked: Boolean): Boolean {
         if (!blocked && lockedList()) return false
         store.update { it.copy(blockedApps = if (blocked) it.blockedApps + pkg else it.blockedApps - pkg) }
+        return true
+    }
+
+    fun setShortBlocked(key: String, on: Boolean): Boolean {
+        if (!on && lockedList()) return false
+        store.update { it.copy(shortsBlocked = if (on) it.shortsBlocked + key else it.shortsBlocked - key) }
+        return true
+    }
+
+    fun setShortsAlways(on: Boolean): Boolean {
+        if (!on && lockedList()) return false
+        store.update { it.copy(shortsAlways = on) }
         return true
     }
 

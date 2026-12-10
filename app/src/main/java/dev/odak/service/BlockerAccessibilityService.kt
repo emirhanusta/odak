@@ -125,7 +125,8 @@ class BlockerAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
         if (sf.tabTexts.isNotEmpty()) {
-            switchTab(root, sf, now)
+            // Sekme ekranı henüz çizilmemiş olabilir ve yeni olay gelmeyebilir: kısa aralıklarla birkaç kez daha bak.
+            if (!switchTab(root, sf, now)) scheduleTabRecheck(pkg, sf)
             return
         }
         val visible = sf.viewIds.any { id ->
@@ -141,26 +142,57 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Engelli sekme seçiliyse diğer sekmeye dokunur (ör. X'te "Sana özel" yerine "Takip edilenler"). */
-    private fun switchTab(root: AccessibilityNodeInfo, sf: ShortForm, now: Long) {
+    private var tabRechecks = 0
+
+    private fun scheduleTabRecheck(pkg: String, sf: ShortForm) {
+        if (tabRechecks >= 4) { tabRechecks = 0; return }
+        tabRechecks++
+        handler.postDelayed({
+            val now = System.currentTimeMillis()
+            val root = rootInActiveWindow
+            if (root?.packageName?.toString() == pkg && Rules.shortsBlocked(app.store.current, sf, now)) {
+                if (switchTab(root, sf, now)) tabRechecks = 0 else scheduleTabRecheck(pkg, sf)
+            } else tabRechecks = 0
+        }, 700)
+    }
+
+    /**
+     * Engelli sekme seçiliyse diğer sekmeye dokunur (ör. X'te "Sana özel" yerine "Takip edilenler").
+     * Compose ile yazılmış uygulamalarda Android'in metin araması sonuç döndürmediği için ağacı kendimiz geziyoruz.
+     * Sekme ekranda görünüyorsa (seçili olsun olmasın) true döner.
+     */
+    private fun switchTab(root: AccessibilityNodeInfo, sf: ShortForm, now: Long): Boolean {
         for ((blocked, target) in sf.tabTexts) {
-            val selected = root.findAccessibilityNodeInfosByText(blocked).any { n ->
-                n.isVisibleToUser && n.text?.toString()?.trim().let { it == null || it.equals(blocked, true) } && n.selectedUpTo(3)
-            }
-            if (!selected) continue
-            val tab = root.findAccessibilityNodeInfosByText(target).firstOrNull { n ->
-                n.isVisibleToUser && (n.text ?: n.contentDescription)?.toString()?.trim()?.equals(target, true) == true
-            } ?: continue
-            val clickable = tab.clickableUpTo(3) ?: continue
+            val blockedNodes = root.findByLabel(blocked)
+            if (blockedNodes.isEmpty()) continue
+            if (blockedNodes.none { it.selectedUpTo(3) }) return true
+            val tab = root.findByLabel(target).firstNotNullOfOrNull { it.clickableUpTo(3) } ?: return true
             lastShortsBackAt = now
-            clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            tab.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             if (now - lastShortsNoticeAt > 4000) {
                 lastShortsNoticeAt = now
                 app.store.recordAttempt("shorts:${sf.key}", now)
                 Toast.makeText(this, "${sf.title} engelli", Toast.LENGTH_SHORT).show()
             }
-            return
+            return true
         }
+        return false
+    }
+
+    /** Metni ya da açıklaması tam olarak [label] olan görünür düğümler (en fazla 1500 düğüm gezilir). */
+    private fun AccessibilityNodeInfo.findByLabel(label: String): List<AccessibilityNodeInfo> {
+        val out = mutableListOf<AccessibilityNodeInfo>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(this)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 1500) {
+            val n = queue.removeFirst()
+            visited++
+            val t = (n.text ?: n.contentDescription)?.toString()?.trim()
+            if (t != null && t.equals(label, ignoreCase = true) && n.isVisibleToUser) out += n
+            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
+        }
+        return out
     }
 
     private fun AccessibilityNodeInfo.selectedUpTo(levels: Int): Boolean {

@@ -1,16 +1,21 @@
 package dev.odak.core
 
 /**
- * Uygulamaların içindeki kısa video bölümleri. Erişilebilirlik servisi ekrandaki görünümlerin
- * kimliklerine bakar; bunlardan biri görünürse bölüm açık demektir. Uygulamalar arayüzlerini
- * güncelledikçe kimlikler değişebilir: bozulursa buradaki listeye yenisini eklemek yeter.
+ * Uygulamaların içindeki bağımlılık yapan bölümler (kısa videolar, öneri akışları).
+ *
+ * [viewIds] olanlar oynatıcı ekranıdır: bu kimliklerden biri görünürse geri tuşuyla çıkılır.
+ * [tabTexts] olanlar bir sekmedir: (engelli sekme, geçilecek sekme) adlarından engelli olan seçiliyse
+ * diğerine dokunulur. Uygulamalar arayüzlerini güncelledikçe bunlar değişebilir; bozulursa buraya
+ * yenisini eklemek yeter.
  */
 enum class ShortForm(
     val key: String,
     val title: String,
     val app: String,
     val packages: List<String>,
-    val viewIds: List<String>,
+    val viewIds: List<String> = emptyList(),
+    val tabTexts: List<Pair<String, String>> = emptyList(),
+    val hint: String = "$app açık kalır",
 ) {
     YOUTUBE_SHORTS(
         "youtube", "YouTube Shorts", "YouTube",
@@ -21,6 +26,12 @@ enum class ShortForm(
         "instagram", "Instagram Reels", "Instagram",
         listOf("com.instagram.android"),
         listOf("clips_viewer_view_pager", "clips_viewer_container", "clips_video_container"),
+    ),
+    X_FOR_YOU(
+        "x_for_you", "X · Sana özel", "X",
+        listOf("com.twitter.android"),
+        tabTexts = listOf("Sana özel" to "Takip edilenler", "For you" to "Following"),
+        hint = "Takip edilenler akışına geçirilir",
     ),
     ;
 

@@ -79,7 +79,7 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Text("Engeller", style = MaterialTheme.typography.headlineMedium)
         Segmented(
-            listOf("Uygulama · ${state.blockedApps.size}", "Site · ${state.blockedSites.size}", "Kısa video · ${state.shortsBlocked.size}"),
+            listOf("Uygulama · ${state.blockedApps.size}", "Site · ${state.blockedSites.size}", "Akış · ${state.shortsBlocked.size}"),
             tab,
         ) { tab = it }
         when (tab) {
@@ -346,8 +346,8 @@ private fun ColumnScope.ShortsTab(state: OdakState) {
     val app = OdakApp.instance
     val context = LocalContext.current
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Uygulamanın tamamını değil, yalnızca kısa video bölümünü engeller. Açıldığı anda geri çıkarılırsın; " +
-            "videolar, mesajlar ve akış çalışmaya devam eder.", fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
+        Text("Uygulamanın tamamını değil, yalnızca kısa videoları ve öneri akışlarını engeller. Bölüm açıldığı anda " +
+            "çıkarılırsın; mesajlar, aramalar ve takip ettiklerin çalışmaya devam eder.", fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
         OdakCard(padding = 16.dp, radius = 18.dp) {
             ShortForm.entries.forEach { sf ->
                 val installed = remember(sf) { sf.packages.any { p -> app.catalog.isInstalled(p) } }
@@ -355,7 +355,7 @@ private fun ColumnScope.ShortsTab(state: OdakState) {
                     AppIcon(sf.packages.firstOrNull { app.catalog.isInstalled(it) } ?: sf.packages.first(), 40.dp)
                     Column(Modifier.weight(1f)) {
                         Text(sf.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Text(if (installed) "${sf.app} açık kalır" else "${sf.app} yüklü değil", fontSize = 12.sp, color = C.Muted)
+                        Text(if (installed) sf.hint else "${sf.app} yüklü değil", fontSize = 12.sp, color = C.Muted)
                     }
                     OdakSwitch(sf.key in state.shortsBlocked, { on ->
                         if (!app.actions.setShortBlocked(sf.key, on)) context.lockedToast("engeli kaldırmak")
@@ -379,7 +379,7 @@ private fun ColumnScope.ShortsTab(state: OdakState) {
         Text("TikTok gibi tamamen kısa videodan oluşan uygulamaları Uygulama sekmesinden engelleyebilirsin. " +
             "Tarayıcıda Shorts için Site sekmesine \"shorts\" kelimesini ekle.",
             fontSize = 12.sp, color = C.Muted, lineHeight = 17.sp)
-        Text("Not: YouTube veya Instagram arayüzünü değiştirirse engel bir güncellemeye kadar çalışmayabilir.",
+        Text("Not: Bu uygulamalar arayüzlerini değiştirirse engel bir güncellemeye kadar çalışmayabilir.",
             fontSize = 12.sp, color = C.Muted, lineHeight = 17.sp)
     }
 }

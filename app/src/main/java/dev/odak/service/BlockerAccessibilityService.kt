@@ -124,6 +124,10 @@ class BlockerAccessibilityService : AccessibilityService() {
     private fun checkShorts(pkg: String, sf: ShortForm, now: Long) {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
+        if (sf.tabTexts.isNotEmpty()) {
+            switchTab(root, sf, now)
+            return
+        }
         val visible = sf.viewIds.any { id ->
             root.findAccessibilityNodeInfosByViewId("$pkg:id/$id").any { it.isVisibleToUser }
         }
@@ -135,6 +139,48 @@ class BlockerAccessibilityService : AccessibilityService() {
             app.store.recordAttempt("shorts:${sf.key}", now)
             Toast.makeText(this, "${sf.title} engelli", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    /** Engelli sekme seçiliyse diğer sekmeye dokunur (ör. X'te "Sana özel" yerine "Takip edilenler"). */
+    private fun switchTab(root: AccessibilityNodeInfo, sf: ShortForm, now: Long) {
+        for ((blocked, target) in sf.tabTexts) {
+            val selected = root.findAccessibilityNodeInfosByText(blocked).any { n ->
+                n.isVisibleToUser && n.text?.toString()?.trim().let { it == null || it.equals(blocked, true) } && n.selectedUpTo(3)
+            }
+            if (!selected) continue
+            val tab = root.findAccessibilityNodeInfosByText(target).firstOrNull { n ->
+                n.isVisibleToUser && (n.text ?: n.contentDescription)?.toString()?.trim()?.equals(target, true) == true
+            } ?: continue
+            val clickable = tab.clickableUpTo(3) ?: continue
+            lastShortsBackAt = now
+            clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            if (now - lastShortsNoticeAt > 4000) {
+                lastShortsNoticeAt = now
+                app.store.recordAttempt("shorts:${sf.key}", now)
+                Toast.makeText(this, "${sf.title} engelli", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+    }
+
+    private fun AccessibilityNodeInfo.selectedUpTo(levels: Int): Boolean {
+        var n: AccessibilityNodeInfo? = this
+        repeat(levels + 1) {
+            val cur = n ?: return false
+            if (cur.isSelected) return true
+            n = cur.parent
+        }
+        return false
+    }
+
+    private fun AccessibilityNodeInfo.clickableUpTo(levels: Int): AccessibilityNodeInfo? {
+        var n: AccessibilityNodeInfo? = this
+        repeat(levels + 1) {
+            val cur = n ?: return null
+            if (cur.isClickable) return cur
+            n = cur.parent
+        }
+        return null
     }
 
     private fun block(pkg: String, reason: BlockReason?, site: String?) {

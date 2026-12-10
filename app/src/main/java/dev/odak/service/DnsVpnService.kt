@@ -31,6 +31,7 @@ class DnsVpnService : VpnService() {
     private var reader: Thread? = null
     private val pool = Executors.newFixedThreadPool(4)
     @Volatile private var stopping = false
+    private val lastAttempt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -85,7 +86,12 @@ class DnsVpnService : VpnService() {
         val now = System.currentTimeMillis()
         val reply: ByteArray? = if (q.name != null && Rules.domainBlocked(s, q.name, now)) {
             val site = s.blockedSites.firstOrNull { q.name == it || q.name.endsWith(".$it") } ?: q.name
-            OdakApp.instance.store.recordAttempt("site:$site", now)
+            // Tarayıcılar aynı adı art arda sorar; bir siteyi 30 sn'de en fazla bir deneme say.
+            val last = lastAttempt[site] ?: 0L
+            if (now - last > 30_000) {
+                lastAttempt[site] = now
+                OdakApp.instance.store.recordAttempt("site:$site", now)
+            }
             DnsPacket.nxdomain(q.dns)
         } else {
             forward(q.dns)

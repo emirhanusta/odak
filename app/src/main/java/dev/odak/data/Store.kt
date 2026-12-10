@@ -79,6 +79,7 @@ class Store(context: Context) {
             s.unlockRequestAt?.let { put("unlockRequestAt", it) }
             put("strictPausedUntil", s.strictPausedUntil)
             put("siteFilterEnabled", s.siteFilterEnabled)
+            put("sitesAlways", s.sitesAlways)
             put("message", s.message)
             put("attempts", JSONObject().apply {
                 s.attempts.forEach { (day, m) -> put(day, JSONObject(m.mapValues { it.value })) }
@@ -124,6 +125,7 @@ class Store(context: Context) {
                 unlockRequestAt = if (o.has("unlockRequestAt")) o.getLong("unlockRequestAt") else null,
                 strictPausedUntil = o.optLong("strictPausedUntil"),
                 siteFilterEnabled = o.optBoolean("siteFilterEnabled"),
+                sitesAlways = o.optBoolean("sitesAlways", true),
                 message = o.optString("message", OdakState().message),
                 attempts = o.optJSONObject("attempts")?.let { a ->
                     a.keys().asSequence().associateWith { day ->

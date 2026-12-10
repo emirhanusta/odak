@@ -96,8 +96,11 @@ object Rules {
     }
 
     /** Alan adı engelli mi? Engelleme yalnızca odak oturumu veya program açıkken geçerli. */
+    /** Site ve kelime engeli şu an geçerli mi? */
+    fun sitesActive(s: OdakState, now: Long): Boolean = s.sitesAlways || blockingActive(s, now)
+
     fun domainBlocked(s: OdakState, domain: String, now: Long): Boolean {
-        if (!blockingActive(s, now)) return false
+        if (!sitesActive(s, now)) return false
         val d = domain.lowercase().trimEnd('.')
         if (s.blockedSites.any { site -> d == site || d.endsWith(".$site") }) return true
         return s.keywords.any { it.isNotBlank() && d.contains(it.lowercase()) }
@@ -105,7 +108,7 @@ object Rules {
 
     /** Tarayıcı adres çubuğundaki metin engelli mi? (anahtar kelimeler yoldaki metni de yakalar) */
     fun urlBlocked(s: OdakState, url: String, now: Long): String? {
-        if (!blockingActive(s, now)) return null
+        if (!sitesActive(s, now)) return null
         val u = url.lowercase().trim()
         val host = u.removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
         if (host.isNotEmpty() && host.contains('.')) {
@@ -164,6 +167,12 @@ class Actions(private val store: Store) {
     fun setBlockedApp(pkg: String, blocked: Boolean): Boolean {
         if (!blocked && lockedList()) return false
         store.update { it.copy(blockedApps = if (blocked) it.blockedApps + pkg else it.blockedApps - pkg) }
+        return true
+    }
+
+    fun setSitesAlways(on: Boolean): Boolean {
+        if (!on && lockedList()) return false
+        store.update { it.copy(sitesAlways = on) }
         return true
     }
 

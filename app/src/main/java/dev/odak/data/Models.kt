@@ -61,6 +61,8 @@ data class OdakState(
     /** Sıkı modun kilitlerinin bu ana kadar askıda olduğu an. */
     val strictPausedUntil: Long = 0,
     val siteFilterEnabled: Boolean = false,
+    /** Siteler ve kelimeler her zaman mı engellensin, yoksa yalnızca odak/program sırasında mı? */
+    val sitesAlways: Boolean = true,
     val message: String = "Bir nefes al. Buraya neden geldin?",
     /** gün (yyyy-MM-dd) -> pkg (veya site:alanadı) -> engellenen deneme sayısı */
     val attempts: Map<String, Map<String, Int>> = emptyMap(),

@@ -230,7 +230,7 @@ private fun ColumnScope.SitesTab(state: OdakState, requestVpn: () -> Unit) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(if (state.siteFilterEnabled) C.Mint else C.Muted))
                     Column(Modifier.weight(1f)) {
                         Text(if (state.siteFilterEnabled) "Site filtresi açık" else "Site filtresi kapalı", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("Yerel VPN · trafik telefondan çıkmaz, yalnızca alan adları süzülür. Engel, odak ve program saatlerinde geçerli.",
+                        Text("Yerel VPN · trafik telefondan çıkmaz, yalnızca alan adları süzülür.",
                             fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
                     }
                     OdakSwitch(state.siteFilterEnabled, { on ->
@@ -243,6 +243,19 @@ private fun ColumnScope.SitesTab(state: OdakState, requestVpn: () -> Unit) {
                     })
                 }
                 if (state.siteFilterEnabled && !running) Text("Filtre yeniden başlatılıyor…", fontSize = 12.sp, color = C.Amber)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Her zaman engelle", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(if (state.sitesAlways) "Siteler ve kelimeler günün her saati engelli."
+                            else "Yalnızca odak oturumu ve program saatlerinde engelli.",
+                            fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
+                    }
+                    OdakSwitch(state.sitesAlways, { on ->
+                        if (!app.actions.setSitesAlways(on)) context.lockedToast("site engelini gevşetmek")
+                    })
+                }
+                Text("Yeni eklenen bir site, tarayıcı onu önbellekte tuttuğu için 1–2 dakika daha açılabilir; sekmeyi kapatıp yeniden dene.",
+                    fontSize = 11.sp, color = C.Muted, lineHeight = 15.sp)
                 if (privateDnsStrict) Text("Uyarı: Ayarlar > Ağ > Özel DNS belirli bir sunucuya ayarlı. Bu durumda site filtresi çalışmaz; Özel DNS'i \"Otomatik\" ya da \"Kapalı\" yap.",
                     fontSize = 12.sp, color = C.Amber, lineHeight = 16.sp)
             }

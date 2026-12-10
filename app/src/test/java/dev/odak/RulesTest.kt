@@ -45,8 +45,9 @@ class RulesTest {
 
     @Test fun domainsAreBlockedOnlyWhileBlockingIsActive() {
         val now = at(2026, 12, 7, 10, 0)
-        val s = OdakState(blockedSites = listOf("youtube.com"), keywords = listOf("bahis"))
+        val s = OdakState(blockedSites = listOf("youtube.com"), keywords = listOf("bahis"), sitesAlways = false)
         assertFalse(Rules.domainBlocked(s, "m.youtube.com", now))
+        assertTrue(Rules.domainBlocked(s.copy(sitesAlways = true), "m.youtube.com", now))
         val focused = s.copy(focus = FocusSession(now - 1000, now + 60_000))
         assertTrue(Rules.domainBlocked(focused, "m.youtube.com", now))
         assertTrue(Rules.domainBlocked(focused, "YouTube.com.", now))
@@ -56,7 +57,7 @@ class RulesTest {
 
     @Test fun urlKeywordMatchesPath() {
         val now = at(2026, 12, 7, 10, 0)
-        val s = OdakState(keywords = listOf("shorts"), schedules = listOf(work))
+        val s = OdakState(keywords = listOf("shorts"), schedules = listOf(work), sitesAlways = false)
         assertEquals("shorts", Rules.urlBlocked(s, "youtube.com/shorts/abc", now))
         assertNull(Rules.urlBlocked(s, "youtube.com/watch?v=1", now))
     }

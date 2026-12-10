@@ -16,7 +16,7 @@ import dev.odak.data.BlockReason
 import dev.odak.ui.BlockActivity
 
 /**
- * Ön plana gelen uygulamayı izler; engelliyse ana ekrana atıp engelleme ekranını gösterir.
+ * Ön plana gelen uygulamayı izler; engelliyse üstüne engelleme ekranını açar.
  * Sıkı mod açıkken Odak'ın ayar ve kaldırma ekranlarını da kapatır. Ekrandaki içerik hiçbir
  * yere gönderilmez; yalnızca paket adı, tarayıcı adres çubuğu ve ayar ekranındaki başlıklar okunur.
  */
@@ -60,7 +60,12 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == packageName || pkg in keyboards || pkg == "com.android.systemui") return
+        if (pkg == packageName) {
+            // Engel ekranı (veya Odak) öndeyken arkada yüklenmeye devam eden uygulamanın olayları yeni deneme sayılmasın.
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) currentPkg = pkg
+            return
+        }
+        if (pkg in keyboards || pkg == "com.android.systemui") return
         val now = System.currentTimeMillis()
 
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != currentPkg) {
@@ -106,10 +111,12 @@ class BlockerAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val key = site?.let { "site:$it" } ?: pkg
         if (key == lastBlockKey && now - lastBlockAt < 1500) return
+        val sameAttempt = key == lastBlockKey && now - lastBlockAt < 8000
         lastBlockAt = now
         lastBlockKey = key
-        app.store.recordAttempt(key, now)
-        performGlobalAction(GLOBAL_ACTION_HOME)
+        if (!sameAttempt) app.store.recordAttempt(key, now)
+        // Önce Ana ekrana basmıyoruz: Android, Ana ekran tuşundan sonraki ~5 sn içinde arka plandan
+        // açılan ekranları engeller ve engel ekranı hiç görünmez. Engel ekranı uygulamanın üstünü kapatır.
         val s = app.store.current
         val intent = Intent(this, BlockActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
@@ -119,7 +126,16 @@ class BlockerAccessibilityService : AccessibilityService() {
             .putExtra(BlockActivity.EXTRA_TITLE, reason?.title ?: "Site engeli")
             .putExtra(BlockActivity.EXTRA_UNTIL, reason?.until ?: Rules.blockEndsAt(s, now) ?: 0L)
             .putExtra(BlockActivity.EXTRA_KIND, reason?.kind?.name)
-        startActivity(intent)
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+        // Yedek: engel ekranı bir sebeple açılmadıysa uygulama hâlâ öndeyse ana ekrana at.
+        handler.postDelayed({
+            val top = rootInActiveWindow?.packageName?.toString()
+            if (top == pkg && top != packageName) performGlobalAction(GLOBAL_ACTION_HOME)
+        }, 1200)
         currentPkg = null
     }
 

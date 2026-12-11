@@ -67,6 +67,10 @@ data class OdakState(
     val shortsBlocked: Set<String> = emptySet(),
     /** Kısa videolar her zaman mı engellensin, yoksa yalnızca odak/program sırasında mı? */
     val shortsAlways: Boolean = true,
+    /** Engel ekranında "bunun yerine" önerilen uygulamalar (en fazla 2). */
+    val suggestedApps: List<String> = emptyList(),
+    /** Site ve kelime adları listede ve engel ekranında bulanık gösterilsin mi? */
+    val hideSiteNames: Boolean = true,
     val message: String = "Bir nefes al. Buraya neden geldin?",
     /** gün (yyyy-MM-dd) -> pkg (veya site:alanadı) -> engellenen deneme sayısı */
     val attempts: Map<String, Map<String, Int>> = emptyMap(),

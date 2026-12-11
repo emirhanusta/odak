@@ -82,6 +82,8 @@ class Store(context: Context) {
             put("sitesAlways", s.sitesAlways)
             put("shortsBlocked", JSONArray(s.shortsBlocked.toList()))
             put("shortsAlways", s.shortsAlways)
+            put("suggestedApps", JSONArray(s.suggestedApps))
+            put("hideSiteNames", s.hideSiteNames)
             put("message", s.message)
             put("attempts", JSONObject().apply {
                 s.attempts.forEach { (day, m) -> put(day, JSONObject(m.mapValues { it.value })) }
@@ -130,6 +132,8 @@ class Store(context: Context) {
                 sitesAlways = o.optBoolean("sitesAlways", true),
                 shortsBlocked = o.optJSONArray("shortsBlocked")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet(),
                 shortsAlways = o.optBoolean("shortsAlways", true),
+                suggestedApps = o.optJSONArray("suggestedApps")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
+                hideSiteNames = o.optBoolean("hideSiteNames", true),
                 message = o.optString("message", OdakState().message),
                 attempts = o.optJSONObject("attempts")?.let { a ->
                     a.keys().asSequence().associateWith { day ->

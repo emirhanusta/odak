@@ -261,7 +261,7 @@ private fun TimeBox(label: String, min: Int, modifier: Modifier, onClick: () -> 
 }
 
 @Composable
-private fun AppPicker(onDismiss: () -> Unit, onPick: (AppInfo) -> Unit) {
+internal fun AppPicker(onDismiss: () -> Unit, onPick: (AppInfo) -> Unit) {
     val app = OdakApp.instance
     var q by remember { mutableStateOf("") }
     val apps by produceState<List<AppInfo>>(emptyList()) { value = withContext(Dispatchers.IO) { app.catalog.launcherApps() } }

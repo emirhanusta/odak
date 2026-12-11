@@ -1,5 +1,8 @@
 package dev.odak.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -66,9 +69,16 @@ class BlockActivity : ComponentActivity() {
         val until = i.getLongExtra(EXTRA_UNTIL, 0L)
         setContent {
             OdakTheme {
-                BlockScreen(pkg, key, site, title, until, onHome = ::goHome, onAllowed = ::finish)
+                BlockScreen(pkg, key, site, title, until, onHome = ::goHome, onAllowed = ::finish, onOpen = ::openApp)
             }
         }
+    }
+
+    /** Önerilen uygulamayı açar ve engel ekranını kapatır. */
+    private fun openApp(target: String) {
+        val launch = packageManager.getLaunchIntentForPackage(target) ?: return
+        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        window.decorView.postDelayed({ finish() }, 400)
     }
 
     private fun goHome() {
@@ -92,7 +102,7 @@ class BlockActivity : ComponentActivity() {
 @Composable
 private fun BlockScreen(
     pkg: String, key: String, site: String?, title: String, until: Long,
-    onHome: () -> Unit, onAllowed: () -> Unit,
+    onHome: () -> Unit, onAllowed: () -> Unit, onOpen: (String) -> Unit,
 ) {
     val app = OdakApp.instance
     val state = app.store.current
@@ -133,7 +143,14 @@ private fun BlockScreen(
             ) { Icon(Icons.Outlined.Lock, null, tint = Color(0xFF0B0D12), modifier = Modifier.size(18.dp)) }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("$label şu an engelli", fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
+            if (site != null && state.hideSiteNames) {
+                // Site adı tetikleyici olabilir: bulanık göster.
+                Text(label, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    modifier = Modifier.blur(10.dp, BlurredEdgeTreatment.Unbounded))
+                Text("şu an engelli", fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            } else {
+                Text("$label şu an engelli", fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
+            }
             val untilText = if (until > now) {
                 val t = java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault())
                 " %02d:%02d'e kadar açık.".format(t.hour, t.minute)
@@ -151,6 +168,26 @@ private fun BlockScreen(
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151A21)).padding(14.dp)) {
                 Text(if (until > now) Stats.duration(until - now) else "–", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("engelin bitmesine", fontSize = 12.sp, color = C.Muted)
+            }
+        }
+        val suggestions = remember(state.suggestedApps) {
+            state.suggestedApps.filter { it != pkg && app.catalog.isInstalled(it) }
+        }
+        if (suggestions.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Bunun yerine", fontSize = 13.sp, color = C.Muted)
+                suggestions.forEach { p ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.MintDark)
+                            .clickable { onOpen(p) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        AppIcon(p, 40.dp)
+                        Text("${app.catalog.label(p)} aç", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.Mint,
+                            modifier = Modifier.weight(1f))
+                        Text("›", fontSize = 22.sp, color = C.Mint)
+                    }
+                }
             }
         }
         Spacer(Modifier.weight(1f))

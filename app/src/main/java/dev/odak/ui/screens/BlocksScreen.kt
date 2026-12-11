@@ -1,5 +1,6 @@
 package dev.odak.ui.screens
 
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.verticalScroll
 import dev.odak.core.ShortForm
 import androidx.compose.foundation.background
@@ -283,6 +284,15 @@ private fun ColumnScope.SitesTab(state: OdakState, requestVpn: () -> Unit) {
             }
         }
         item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Adları bulanıklaştır", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Site ve kelimeler listede ve engel ekranında okunmaz.", fontSize = 12.sp, color = C.Muted)
+                }
+                OdakSwitch(state.hideSiteNames, { on -> app.store.update { it.copy(hideSiteNames = on) } })
+            }
+        }
+        item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface).padding(vertical = 4.dp)) {
                 if (state.blockedSites.isEmpty()) Text("Henüz engelli site yok.", color = C.Muted, fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp))
@@ -292,7 +302,7 @@ private fun ColumnScope.SitesTab(state: OdakState, requestVpn: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(Icons.Outlined.Language, null, tint = C.Muted, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(site, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(site, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.hidden(state.hideSiteNames))
                             Text(if (count > 0) "Bugün $count kez engellendi" else "Alt alan adları dahil", fontSize = 12.sp, color = C.Muted)
                         }
                         IconButton(onClick = { if (!app.actions.removeSite(site)) context.lockedToast("siteyi listeden çıkarmak") }) {
@@ -309,9 +319,15 @@ private fun ColumnScope.SitesTab(state: OdakState, requestVpn: () -> Unit) {
                     fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.keywords.forEach { k ->
-                        Pill("$k  ×", fg = C.Amber, bg = C.AmberDark, onClick = {
-                            if (!app.actions.removeKeyword(k)) context.lockedToast("kelimeyi çıkarmak")
-                        })
+                        Row(
+                            Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(C.AmberDark)
+                                .clickable { if (!app.actions.removeKeyword(k)) context.lockedToast("kelimeyi çıkarmak") }
+                                .padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(k, fontSize = 13.sp, color = C.Amber, modifier = Modifier.hidden(state.hideSiteNames))
+                            Text("×", fontSize = 13.sp, color = C.Amber)
+                        }
                     }
                     Box(
                         Modifier.height(32.dp).clip(RoundedCornerShape(16.dp))
@@ -383,3 +399,7 @@ private fun ColumnScope.ShortsTab(state: OdakState) {
             fontSize = 12.sp, color = C.Muted, lineHeight = 17.sp)
     }
 }
+
+/** Tetikleyici olabilecek bir adı bulanıklaştırır. */
+private fun Modifier.hidden(on: Boolean): Modifier =
+    if (on) this.blur(7.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else this

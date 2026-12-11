@@ -1,5 +1,6 @@
 package dev.odak.ui.screens
 
+import androidx.compose.material.icons.outlined.Close
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
@@ -180,6 +181,7 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
         }
 
         MessageEditor(state.message)
+        SuggestionsEditor(state.suggestedApps)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -244,5 +246,37 @@ private fun MessageEditor(message: String) {
         if (text != message && text.isNotBlank()) {
             SecondaryButton("Mesajı kaydet", onClick = { app.store.update { it.copy(message = text.trim()) } })
         }
+    }
+}
+
+/** Engel ekranında "bunun yerine" tek dokunuşla açılacak uygulamalar (en fazla 2). */
+@Composable
+internal fun SuggestionsEditor(selected: List<String>) {
+    val app = OdakApp.instance
+    var picking by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Engel ekranında önerilen uygulamalar", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text("Engellenen bir uygulamayı açınca, yerine bunlara tek dokunuşla geçebilirsin (ör. dil öğrenme, kitap). En fazla 2 tane.",
+            fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
+        selected.forEach { pkg ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                dev.odak.ui.AppIcon(pkg, 34.dp)
+                Text(app.catalog.label(pkg), fontSize = 15.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = { app.store.update { it.copy(suggestedApps = it.suggestedApps - pkg) } }) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Close, contentDescription = "Kaldır", tint = C.Muted)
+                }
+            }
+        }
+        if (selected.size < 2) SecondaryButton("+ Uygulama ekle", onClick = { picking = true })
+    }
+    if (picking) AppPicker(onDismiss = { picking = false }) { a ->
+        app.store.update { st ->
+            if (a.pkg in st.suggestedApps || a.pkg in st.blockedApps) st
+            else st.copy(suggestedApps = (st.suggestedApps + a.pkg).take(2))
+        }
+        picking = false
     }
 }

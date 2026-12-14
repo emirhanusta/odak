@@ -14,6 +14,7 @@ import java.time.ZoneId
 
 /** Ne zaman neyin engelli olduğuna karar veren saf kurallar. */
 object Rules {
+    const val HOUR_MS = 3_600_000L
     const val UNLOCK_WAIT_MS = 10 * 60_000L
     const val STRICT_PAUSE_MS = 15 * 60_000L
     const val ALLOWANCE_MS = 5 * 60_000L
@@ -82,6 +83,7 @@ object Rules {
             activeSchedules(s, now).maxByOrNull { it.second }?.let { (sc, until) ->
                 return BlockReason(BlockKind.SCHEDULE, "“${sc.name}” kuralı", until)
             }
+            if (s.appsAlways) return BlockReason(BlockKind.ALWAYS, "Engel listende", null)
         }
         val limit = s.limits[pkg] ?: return null
         if (usage == null) return null
@@ -91,6 +93,14 @@ object Rules {
         }
         if (limit.opens > 0 && usage.opens(pkg) > limit.opens) {
             return BlockReason(BlockKind.LIMIT_OPENS, "Günlük ${limit.opens} açılış limitin doldu", tomorrow)
+        }
+        if (limit.opensPerHour > 0) {
+            // Şu anki açılış hariç son 60 dk'daki açılışlar (şimdiki oturum birkaç sn önce başlamış olabilir).
+            val earlier = usage.startsOf(pkg).filter { it in (now - HOUR_MS)..(now - 5_000) }.sorted()
+            if (earlier.size >= limit.opensPerHour) {
+                val until = earlier[earlier.size - limit.opensPerHour] + HOUR_MS
+                return BlockReason(BlockKind.LIMIT_HOURLY, "Saatte ${limit.opensPerHour} açılış limitin doldu", until)
+            }
         }
         return null
     }
@@ -237,15 +247,19 @@ class Actions(private val store: Store) {
         return true
     }
 
-    fun saveLimit(pkg: String, minutes: Int, opens: Int): Boolean {
+    fun saveLimit(pkg: String, minutes: Int, opens: Int, perHour: Int = 0): Boolean {
         val old = s.limits[pkg]
-        val loosens = old != null && ((old.minutes > 0 && (minutes == 0 || minutes > old.minutes)) ||
-            (old.opens > 0 && (opens == 0 || opens > old.opens)))
+        fun looser(o: Int, n: Int) = o > 0 && (n == 0 || n > o)
+        val loosens = old != null && (looser(old.minutes, minutes) || looser(old.opens, opens) || looser(old.opensPerHour, perHour))
         if (loosens && lockedRules()) return false
-        store.update { st ->
-            st.copy(limits = if (minutes == 0 && opens == 0) st.limits - pkg
-            else st.limits + (pkg to dev.odak.data.AppLimit(pkg, minutes, opens)))
-        }
+        val limit = dev.odak.data.AppLimit(pkg, minutes, opens, perHour)
+        store.update { st -> st.copy(limits = if (limit.isEmpty) st.limits - pkg else st.limits + (pkg to limit)) }
+        return true
+    }
+
+    fun setAppsAlways(on: Boolean): Boolean {
+        if (!on && lockedList()) return false
+        store.update { it.copy(appsAlways = on) }
         return true
     }
 

@@ -63,7 +63,7 @@ class Store(context: Context) {
                     .put("end", it.endMin).put("days", it.days).put("enabled", it.enabled)
             }))
             put("limits", JSONArray(s.limits.values.map {
-                JSONObject().put("pkg", it.pkg).put("minutes", it.minutes).put("opens", it.opens)
+                JSONObject().put("pkg", it.pkg).put("minutes", it.minutes).put("opens", it.opens).put("perHour", it.opensPerHour)
             }))
             put("strict", JSONObject().apply {
                 val c = s.strict
@@ -82,6 +82,7 @@ class Store(context: Context) {
             put("sitesAlways", s.sitesAlways)
             put("shortsBlocked", JSONArray(s.shortsBlocked.toList()))
             put("shortsAlways", s.shortsAlways)
+            put("appsAlways", s.appsAlways)
             put("suggestedApps", JSONArray(s.suggestedApps))
             put("hideSiteNames", s.hideSiteNames)
             put("message", s.message)
@@ -109,7 +110,7 @@ class Store(context: Context) {
                         it.getInt("end"), it.getInt("days"), it.optBoolean("enabled", true))
                 },
                 limits = o.optJSONArray("limits").objects().associate {
-                    it.getString("pkg") to AppLimit(it.getString("pkg"), it.optInt("minutes"), it.optInt("opens"))
+                    it.getString("pkg") to AppLimit(it.getString("pkg"), it.optInt("minutes"), it.optInt("opens"), it.optInt("perHour"))
                 },
                 strict = if (st == null) StrictConfig() else StrictConfig(
                     enabled = st.optBoolean("enabled"),
@@ -132,6 +133,7 @@ class Store(context: Context) {
                 sitesAlways = o.optBoolean("sitesAlways", true),
                 shortsBlocked = o.optJSONArray("shortsBlocked")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet(),
                 shortsAlways = o.optBoolean("shortsAlways", true),
+                appsAlways = o.optBoolean("appsAlways", true),
                 suggestedApps = o.optJSONArray("suggestedApps")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
                 hideSiteNames = o.optBoolean("hideSiteNames", true),
                 message = o.optString("message", OdakState().message),

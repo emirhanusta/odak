@@ -109,6 +109,18 @@ private fun ColumnScope.AppsTab(state: OdakState) {
         }
     }
 
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Her zaman engelle", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(if (state.appsAlways) "İşaretli uygulamalar günün her saati engelli."
+                else "İşaretli uygulamalar yalnızca odak oturumu ya da program sırasında engelli.",
+                fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
+        }
+        OdakSwitch(state.appsAlways, { on -> if (!app.actions.setAppsAlways(on)) context.lockedToast("her zaman engellemeyi kapatmak") })
+    }
     SearchField(query, "Uygulama ara") { query = it }
     val list = apps
     if (list == null) {
@@ -137,6 +149,7 @@ private fun ColumnScope.AppsTab(state: OdakState) {
                 limit?.let {
                     if (it.minutes > 0) add("limit ${it.minutes} dk")
                     if (it.opens > 0) add("${it.opens} açılış")
+                    if (it.opensPerHour > 0) add("saatte ${it.opensPerHour}")
                 }
             }.joinToString(" · ")
             Row(
@@ -168,21 +181,23 @@ fun LimitDialog(pkg: String, label: String, state: OdakState, onDismiss: () -> U
     val old = state.limits[pkg]
     var minutes by remember { mutableStateOf(old?.minutes?.takeIf { it > 0 }?.toString() ?: "") }
     var opens by remember { mutableStateOf(old?.opens?.takeIf { it > 0 }?.toString() ?: "") }
+    var perHour by remember { mutableStateOf(old?.opensPerHour?.takeIf { it > 0 }?.toString() ?: "") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = C.Surface,
-        title = { Text("$label · günlük limit") },
+        title = { Text("$label · limit") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Limit dolunca uygulama gün sonuna kadar engellenir. Boş bırakılan limit uygulanmaz.",
+                Text("Günlük limit dolunca uygulama gün sonuna kadar, saatlik limit dolunca son 1 saatteki ilk açılışın üzerinden 1 saat geçene kadar engellenir. Boş bırakılan limit uygulanmaz.",
                     fontSize = 13.sp, color = C.Muted)
                 NumberField(minutes, "Dakika / gün") { minutes = it }
                 NumberField(opens, "Açılış / gün") { opens = it }
+                NumberField(perHour, "Açılış / saat") { perHour = it }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val ok = app.actions.saveLimit(pkg, minutes.toIntOrNull() ?: 0, opens.toIntOrNull() ?: 0)
+                val ok = app.actions.saveLimit(pkg, minutes.toIntOrNull() ?: 0, opens.toIntOrNull() ?: 0, perHour.toIntOrNull() ?: 0)
                 if (!ok) context.lockedToast("limiti gevşetmek") else onDismiss()
             }) { Text("Kaydet", color = C.Mint) }
         },

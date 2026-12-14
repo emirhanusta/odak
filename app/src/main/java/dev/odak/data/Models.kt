@@ -12,12 +12,15 @@ data class Schedule(
     val enabled: Boolean = true,
 )
 
-/** Günlük limit: minutes veya opens 0 ise o limit yok demektir. */
+/** Limitler: bir alan 0 ise o limit yok demektir. [opensPerHour] son 60 dakikadaki açılışları sınırlar. */
 data class AppLimit(
     val pkg: String,
     val minutes: Int = 0,
     val opens: Int = 0,
-)
+    val opensPerHour: Int = 0,
+) {
+    val isEmpty: Boolean get() = minutes <= 0 && opens <= 0 && opensPerHour <= 0
+}
 
 enum class EscapeMode { NONE, WAIT, TYPE }
 
@@ -67,6 +70,8 @@ data class OdakState(
     val shortsBlocked: Set<String> = emptySet(),
     /** Kısa videolar her zaman mı engellensin, yoksa yalnızca odak/program sırasında mı? */
     val shortsAlways: Boolean = true,
+    /** Engel listesindeki uygulamalar her zaman mı engellensin, yoksa yalnızca odak/program sırasında mı? */
+    val appsAlways: Boolean = true,
     /** Engel ekranında "bunun yerine" önerilen uygulamalar (en fazla 2). */
     val suggestedApps: List<String> = emptyList(),
     /** Site ve kelime adları listede ve engel ekranında bulanık gösterilsin mi? */
@@ -77,7 +82,7 @@ data class OdakState(
     val onboardingDone: Boolean = false,
 )
 
-enum class BlockKind { FOCUS, SCHEDULE, LIMIT_TIME, LIMIT_OPENS }
+enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_HOURLY }
 
 data class BlockReason(
     val kind: BlockKind,

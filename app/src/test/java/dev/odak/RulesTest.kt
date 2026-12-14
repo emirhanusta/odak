@@ -1,6 +1,9 @@
 package dev.odak
 
 import dev.odak.core.Rules
+import dev.odak.core.UsageToday
+import dev.odak.data.AppLimit
+import dev.odak.data.BlockKind
 import dev.odak.data.FocusSession
 import dev.odak.data.OdakState
 import dev.odak.data.Schedule
@@ -94,5 +97,25 @@ class RulesTest {
     @Test fun domainNormalization() {
         assertEquals("youtube.com", Rules.normalizeDomain("https://www.YouTube.com/watch?v=x"))
         assertNull(Rules.normalizeDomain("not a domain"))
+    }
+
+    @Test fun blockedAppFollowsTheAlwaysSwitch() {
+        val saturday = at(2026, 12, 12, 10, 0)
+        val s = OdakState(blockedApps = setOf("com.instagram.android"), schedules = listOf(work))
+        assertEquals(BlockKind.ALWAYS, Rules.appReason(s, "com.instagram.android", saturday, null)?.kind)
+        assertNull(Rules.appReason(s.copy(appsAlways = false), "com.instagram.android", saturday, null))
+    }
+
+    @Test fun hourlyOpenLimitBlocksUntilTheOldestOpenLeavesTheHour() {
+        val now = at(2026, 12, 7, 10, 0)
+        val pkg = "com.twitter.android"
+        val s = OdakState(limits = mapOf(pkg to AppLimit(pkg, opensPerHour = 3)))
+        val starts = listOf(now - 50 * 60_000L, now - 30 * 60_000L, now - 10 * 60_000L)
+        val usage = UsageToday(emptyMap(), mapOf(pkg to 4), mapOf(pkg to starts + (now - 1_000)))
+        val r = Rules.appReason(s, pkg, now, usage)
+        assertEquals(BlockKind.LIMIT_HOURLY, r?.kind)
+        assertEquals(now + 10 * 60_000L, r?.until)
+        val two = UsageToday(emptyMap(), mapOf(pkg to 3), mapOf(pkg to starts.drop(1) + (now - 1_000)))
+        assertNull(Rules.appReason(s, pkg, now, two))
     }
 }

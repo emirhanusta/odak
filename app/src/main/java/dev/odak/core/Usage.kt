@@ -21,9 +21,15 @@ data class UsageSlice(
 )
 
 /** Bugünün anlık özeti (limit kontrolleri için). */
-class UsageToday(private val ms: Map<String, Long>, private val openCounts: Map<String, Int>) {
+class UsageToday(
+    private val ms: Map<String, Long>,
+    private val openCounts: Map<String, Int>,
+    /** Uygulama başına oturum başlangıçları (bugün ve son 1 saat). */
+    private val starts: Map<String, List<Long>> = emptyMap(),
+) {
     fun millis(pkg: String): Long = ms[pkg] ?: 0L
     fun opens(pkg: String): Int = openCounts[pkg] ?: 0
+    fun startsOf(pkg: String): List<Long> = starts[pkg].orEmpty()
 }
 
 class UsageReader(private val context: Context) {
@@ -84,10 +90,14 @@ class UsageReader(private val context: Context) {
     fun today(now: Long = System.currentTimeMillis()): UsageToday {
         cache?.let { (at, v) -> if (now - at < 15_000) return v }
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val slice = read(start, now)
-        val ms = slice.sessions.groupBy { it.pkg }.mapValues { (_, v) -> v.sumOf { it.millis } }
-        val opens = slice.sessions.groupingBy { it.pkg }.eachCount()
-        return UsageToday(ms, opens).also { cache = now to it }
+        // Saatlik açılış limiti için gece yarısından önceki son saati de oku.
+        val from = minOf(start, now - 3_600_000L)
+        val all = read(from, now)
+        val todays = all.sessions.filter { it.end > start }.map { if (it.start < start) it.copy(start = start) else it }
+        val ms = todays.groupBy { it.pkg }.mapValues { (_, v) -> v.sumOf { it.millis } }
+        val opens = todays.groupingBy { it.pkg }.eachCount()
+        val starts = all.sessions.filter { it.start >= now - 3_600_000L }.groupBy({ it.pkg }, { it.start })
+        return UsageToday(ms, opens, starts).also { cache = now to it }
     }
 
     fun invalidate() { cache = null }

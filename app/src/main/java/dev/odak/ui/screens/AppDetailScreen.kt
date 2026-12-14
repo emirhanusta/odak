@@ -213,7 +213,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
                 Column(Modifier.weight(1f)) {
                     Text("Günlük limit", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Text(limit?.let {
-                        listOfNotNull(it.minutes.takeIf { m -> m > 0 }?.let { m -> "$m dk" }, it.opens.takeIf { o -> o > 0 }?.let { o -> "$o açılış" })
+                        listOfNotNull(it.minutes.takeIf { m -> m > 0 }?.let { m -> "$m dk" }, it.opens.takeIf { o -> o > 0 }?.let { o -> "$o açılış" }, it.opensPerHour.takeIf { o -> o > 0 }?.let { o -> "saatte $o açılış" })
                             .joinToString(" · ") + " / gün"
                     } ?: "Yok · eklemek için dokun", fontSize = 12.sp, color = if (limit != null) C.Mint else C.Muted)
                 }

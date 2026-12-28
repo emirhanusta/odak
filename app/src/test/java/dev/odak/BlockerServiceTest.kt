@@ -36,10 +36,10 @@ class BlockerServiceTest {
 
     @Test fun alwaysBlocksWithoutAFocusSession() = assertEquals("ALWAYS", openedScreen(blocked))
 
-    @Test fun scheduledOnlyLeavesTheAppOpen() = assertNull(openedScreen(blocked.copy(appsAlways = false)))
+    @Test fun scheduledOnlyLeavesTheAppOpen() = assertNull(openedScreen(blocked.copy(focusApps = setOf(pkg))))
 
     @Test fun focusBlocksWhenScheduledOnly() {
         val now = System.currentTimeMillis()
-        assertEquals("FOCUS", openedScreen(blocked.copy(appsAlways = false, focus = FocusSession(now, now + 600_000))))
+        assertEquals("FOCUS", openedScreen(blocked.copy(focusApps = setOf(pkg), focus = FocusSession(now, now + 600_000))))
     }
 }

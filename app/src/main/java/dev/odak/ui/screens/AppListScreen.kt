@@ -43,7 +43,7 @@ import java.time.LocalDate
 
 /** Bütün uygulamalar: anahtar engeller, satıra dokunmak limit panelini açar. */
 @Composable
-fun AppListScreen(state: OdakState, onBack: () -> Unit) {
+fun AppListScreen(state: OdakState, focusOnly: Boolean, onBack: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -59,7 +59,7 @@ fun AppListScreen(state: OdakState, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubHeader("Uygulama seç", onBack)
+        SubHeader(if (focusOnly) "Odak sırasında engelle" else "Her zaman engelle", onBack)
         SearchField(query, "Ara") { query = it }
         Text("Anahtar uygulamayı engeller. Süre ya da açılış limiti için ada dokun.", fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
         val list = apps
@@ -70,15 +70,17 @@ fun AppListScreen(state: OdakState, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(C.Surface)) {
             items(list.filter { query.isBlank() || it.first.label.contains(query, ignoreCase = true) }, key = { it.first.pkg }) { (a, ms) ->
                 val limit = state.limits[a.pkg]
+                val blocked = a.pkg in state.blockedApps
+                val here = blocked && (a.pkg in state.focusApps) == focusOnly
                 ListRow(
                     title = a.label,
-                    text = limit?.summary() ?: if (ms >= 60_000) "Bugün ${Stats.duration(ms)}" else null,
+                    text = if (blocked && !here) otherList(focusOnly) else limit?.summary() ?: if (ms >= 60_000) "Bugün ${Stats.duration(ms)}" else null,
                     textColor = if (limit != null) C.Amber else C.Muted,
                     leading = { AppIcon(a.pkg) },
                     onClick = { ruleFor = a.pkg },
                     trailing = {
-                        OdakSwitch(a.pkg in state.blockedApps, { on ->
-                            if (!app.actions.setBlockedApp(a.pkg, on)) context.lockedToast("engeli kaldırmak")
+                        OdakSwitch(here, { on ->
+                            if (!app.actions.setBlockedApp(a.pkg, on, focusOnly)) context.lockedToast("engeli kaldırmak")
                         })
                     },
                 )

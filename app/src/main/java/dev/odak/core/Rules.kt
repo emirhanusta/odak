@@ -83,7 +83,7 @@ object Rules {
             activeSchedules(s, now).maxByOrNull { it.second }?.let { (sc, until) ->
                 return BlockReason(BlockKind.SCHEDULE, "“${sc.name}” kuralı", until)
             }
-            if (s.appsAlways) return BlockReason(BlockKind.ALWAYS, "Engel listende", null)
+            if (pkg !in s.focusApps) return BlockReason(BlockKind.ALWAYS, "Engel listende", null)
         }
         val limit = s.limits[pkg] ?: return null
         if (usage == null) return null
@@ -105,30 +105,28 @@ object Rules {
         return null
     }
 
-    /** Alan adı engelli mi? Engelleme yalnızca odak oturumu veya program açıkken geçerli. */
     /** Bu kısa video bölümü şu an engelli mi? */
     fun shortsBlocked(s: OdakState, sf: ShortForm, now: Long): Boolean =
-        sf.key in s.shortsBlocked && (s.shortsAlways || blockingActive(s, now))
+        sf.key in s.shortsBlocked && (sf.key !in s.focusShorts || blockingActive(s, now))
 
-    /** Site ve kelime engeli şu an geçerli mi? */
-    fun sitesActive(s: OdakState, now: Long): Boolean = s.sitesAlways || blockingActive(s, now)
+    /** Verilen site ya da kelimelerden şu an geçerli olanlar. */
+    private fun activeNames(s: OdakState, names: List<String>, now: Long): List<String> =
+        if (s.focusSites.isEmpty() || blockingActive(s, now)) names else names.filter { it !in s.focusSites }
 
     fun domainBlocked(s: OdakState, domain: String, now: Long): Boolean {
-        if (!sitesActive(s, now)) return false
         val d = domain.lowercase().trimEnd('.')
-        if (s.blockedSites.any { site -> d == site || d.endsWith(".$site") }) return true
-        return s.keywords.any { it.isNotBlank() && d.contains(it.lowercase()) }
+        if (activeNames(s, s.blockedSites, now).any { site -> d == site || d.endsWith(".$site") }) return true
+        return activeNames(s, s.keywords, now).any { it.isNotBlank() && d.contains(it.lowercase()) }
     }
 
     /** Tarayıcı adres çubuğundaki metin engelli mi? (anahtar kelimeler yoldaki metni de yakalar) */
     fun urlBlocked(s: OdakState, url: String, now: Long): String? {
-        if (!sitesActive(s, now)) return null
         val u = url.lowercase().trim()
         val host = u.removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
         if (host.isNotEmpty() && host.contains('.')) {
-            s.blockedSites.firstOrNull { host == it || host.endsWith(".$it") }?.let { return it }
+            activeNames(s, s.blockedSites, now).firstOrNull { host == it || host.endsWith(".$it") }?.let { return it }
         }
-        return s.keywords.firstOrNull { it.isNotBlank() && u.contains(it.lowercase()) }
+        return activeNames(s, s.keywords, now).firstOrNull { it.isNotBlank() && u.contains(it.lowercase()) }
     }
 
     fun blockEndsAt(s: OdakState, now: Long): Long? {
@@ -178,45 +176,54 @@ class Actions(private val store: Store) {
         }
     }
 
-    fun setBlockedApp(pkg: String, blocked: Boolean): Boolean {
-        if (!blocked && lockedList()) return false
-        store.update { it.copy(blockedApps = if (blocked) it.blockedApps + pkg else it.blockedApps - pkg) }
+    /**
+     * Engeller iki listeden birindedir: her zaman ya da [focusOnly] (yalnızca odak oturumu ve programlarda).
+     * Engeli kaldırmak ve "her zaman"dan odak listesine taşımak gevşetmedir; sıkı mod kilitliyken false döner.
+     */
+    fun setBlockedApp(pkg: String, blocked: Boolean, focusOnly: Boolean = false): Boolean {
+        if ((!blocked || (s.appAlwaysBlocked(pkg) && focusOnly)) && lockedList()) return false
+        store.update {
+            it.copy(
+                blockedApps = if (blocked) it.blockedApps + pkg else it.blockedApps - pkg,
+                focusApps = if (blocked && focusOnly) it.focusApps + pkg else it.focusApps - pkg,
+            )
+        }
         return true
     }
 
-    fun setShortBlocked(key: String, on: Boolean): Boolean {
-        if (!on && lockedList()) return false
-        store.update { it.copy(shortsBlocked = if (on) it.shortsBlocked + key else it.shortsBlocked - key) }
+    fun setShortBlocked(key: String, on: Boolean, focusOnly: Boolean = false): Boolean {
+        val always = key in s.shortsBlocked && key !in s.focusShorts
+        if ((!on || (always && focusOnly)) && lockedList()) return false
+        store.update {
+            it.copy(
+                shortsBlocked = if (on) it.shortsBlocked + key else it.shortsBlocked - key,
+                focusShorts = if (on && focusOnly) it.focusShorts + key else it.focusShorts - key,
+            )
+        }
         return true
     }
 
-    /** Engeller her zaman mı geçerli olsun, yoksa yalnızca odak oturumu ve programlarda mı? */
-    fun setAlwaysOn(on: Boolean): Boolean {
-        if (!on && lockedList()) return false
-        store.update { it.copy(appsAlways = on, sitesAlways = on, shortsAlways = on) }
-        return true
+    /** Yazılan metni site (alan adı gibiyse) ya da kelime olarak ekler; eklenen adı, eklenemezse null döner. */
+    fun addName(text: String, focusOnly: Boolean = false): String? {
+        val site = Rules.normalizeDomain(text)
+        val name = site ?: text.trim().lowercase()
+        if (name.length < 2) return null
+        val always = (name in s.blockedSites || name in s.keywords) && name !in s.focusSites
+        if (always && focusOnly && lockedList()) return null
+        store.update {
+            it.copy(
+                blockedSites = if (site != null && name !in it.blockedSites) it.blockedSites + name else it.blockedSites,
+                keywords = if (site == null && name !in it.keywords) it.keywords + name else it.keywords,
+                focusSites = if (focusOnly) it.focusSites + name else it.focusSites - name,
+            )
+        }
+        return name
     }
 
-    fun addSite(domain: String): Boolean {
-        val d = Rules.normalizeDomain(domain) ?: return false
-        store.update { if (d in it.blockedSites) it else it.copy(blockedSites = it.blockedSites + d) }
-        return true
-    }
-
-    fun removeSite(domain: String): Boolean {
+    /** Site ya da kelime engelini kaldırır. */
+    fun removeName(name: String): Boolean {
         if (lockedList()) return false
-        store.update { it.copy(blockedSites = it.blockedSites - domain) }
-        return true
-    }
-
-    fun addKeyword(k: String) {
-        val w = k.trim().lowercase()
-        if (w.length >= 2) store.update { if (w in it.keywords) it else it.copy(keywords = it.keywords + w) }
-    }
-
-    fun removeKeyword(k: String): Boolean {
-        if (lockedList()) return false
-        store.update { it.copy(keywords = it.keywords - k) }
+        store.update { it.copy(blockedSites = it.blockedSites - name, keywords = it.keywords - name, focusSites = it.focusSites - name) }
         return true
     }
 

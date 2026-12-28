@@ -72,7 +72,7 @@ fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(C.Mint),
             ) { Icon(Icons.Outlined.Add, contentDescription = "Yeni program", tint = C.Bg) }
         }
-        Text("Engellediklerin bu saatlerde kapanır.", fontSize = 13.sp, color = C.Muted)
+        Text("“Odak sırasında” listesindekiler bu saatlerde de kapanır.", fontSize = 13.sp, color = C.Muted)
 
         if (state.schedules.isEmpty()) {
             OdakCard {

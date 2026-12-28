@@ -87,7 +87,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
             val blocked = pkg in state.blockedApps
             val limit = state.limits[pkg]
             ListRow(
-                when { blocked -> blockedLabel(state, System.currentTimeMillis()); limit != null -> limit.summary(); else -> "Kural yok" },
+                when { blocked -> blockedLabel(state, pkg, System.currentTimeMillis()); limit != null -> limit.summary(); else -> "Kural yok" },
                 if (blocked || limit != null) "Değiştirmek için dokun" else "Engellemek ya da limit koymak için dokun",
                 onClick = { showLimit = true },
             )

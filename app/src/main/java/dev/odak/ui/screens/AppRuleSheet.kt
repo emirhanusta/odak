@@ -34,9 +34,9 @@ import dev.odak.OdakApp
 import dev.odak.data.AppLimit
 import dev.odak.data.OdakState
 import dev.odak.ui.AppIcon
-import dev.odak.ui.OdakSwitch
 import dev.odak.ui.Pill
 import dev.odak.ui.PrimaryButton
+import dev.odak.ui.Segmented
 import dev.odak.ui.lockedToast
 import dev.odak.ui.theme.C
 
@@ -58,8 +58,9 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     val old = state.limits[pkg] ?: AppLimit(pkg)
-    val wasBlocked = pkg in state.blockedApps
-    var blocked by remember(pkg) { mutableStateOf(wasBlocked) }
+    // 0: engel yok, 1: odak sırasında, 2: her zaman
+    val oldMode = when { state.appAlwaysBlocked(pkg) -> 2; pkg in state.blockedApps -> 1; else -> 0 }
+    var mode by remember(pkg) { mutableIntStateOf(oldMode) }
     var minutes by remember(pkg) { mutableIntStateOf(old.minutes) }
     var opens by remember(pkg) { mutableIntStateOf(old.opens) }
     var perHour by remember(pkg) { mutableIntStateOf(old.opensPerHour) }
@@ -70,7 +71,7 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
             context.lockedToast("limiti gevşetmek")
             return
         }
-        if (blocked != wasBlocked && !app.actions.setBlockedApp(pkg, blocked)) {
+        if (mode != oldMode && !app.actions.setBlockedApp(pkg, mode > 0, focusOnly = mode == 1)) {
             context.lockedToast("engeli kaldırmak")
             return
         }
@@ -85,15 +86,20 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
             AppIcon(pkg, 44.dp)
             Text(remember(pkg) { app.catalog.label(pkg) }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Tamamen engelle", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (state.appsAlways) "Uygulama hiç açılmaz" else "Odak oturumunda ve programlarda açılmaz", fontSize = 13.sp, color = C.Muted)
-            }
-            OdakSwitch(blocked, { blocked = it })
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Engelle", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Segmented(listOf("Engel yok", "Odakta", "Her zaman"), mode, C.Surface2) { mode = it }
+            Text(
+                when (mode) {
+                    2 -> "Uygulama hiç açılmaz."
+                    1 -> "Odak oturumunda ve programlarda açılmaz."
+                    else -> "Uygulama açılır; aşağıdan limit koyabilirsin."
+                },
+                fontSize = 13.sp, color = C.Muted,
+            )
         }
         // Her zaman engelli bir uygulamada limitin etkisi olmaz; kafa karıştırmasın.
-        if (!(blocked && state.appsAlways)) {
+        if (mode != 2) {
             LimitPicker("Günlük süre", "dk", listOf(10, 15, 20, 30, 45, 60, 90, 120), minutes) { minutes = it }
             LimitPicker("Günde kaç kez açılsın", "kez", listOf(3, 5, 10, 15, 20, 30), opens) { opens = it }
             LimitPicker("Saatte kaç kez açılsın", "kez", listOf(1, 2, 3, 5, 10), perHour) { perHour = it }

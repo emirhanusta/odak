@@ -129,9 +129,10 @@ class ScreensTest {
     @Test fun todayEmpty() = render("today-empty", OdakState()) { TodayScreen(it, true, {}, {}, {}, {}, {}) }
     @Test fun blocks() = render("blocks", full) { BlocksScreen(it, {}, {}, {}) }
     @Test fun blocksScheduled() = render("blocks-scheduled",
-        full.copy(appsAlways = false, sitesAlways = false, shortsAlways = false, hideSiteNames = false)) { BlocksScreen(it, {}, {}, {}) }
+        full.copy(focusApps = full.blockedApps, focusSites = setOf("haber.net"), focusShorts = setOf("youtube"), hideSiteNames = false),
+        { rule.onNodeWithText("Odak sırasında").performClick() }) { BlocksScreen(it, {}, {}, {}) }
     @Test fun blocksEmpty() = render("blocks-empty", OdakState()) { BlocksScreen(it, {}, {}, {}) }
-    @Test fun appList() = render("app-list", full) { AppListScreen(it) {} }
+    @Test fun appList() = render("app-list", full) { AppListScreen(it, false) {} }
     @Test fun appRule() = render("app-rule", full) { AppRuleEditor(x, it) {} }
     @Test fun schedules() = render("schedules", full) { SchedulesScreen(it) {} }
     @Test fun stats() = render("stats", full) { StatsScreen(it) { _, _ -> } }
@@ -185,18 +186,54 @@ class ScreensTest {
     }
 
     /** Engel o an çalışmıyorsa satır "engelli" demez. */
-    @Test fun blockedRowSaysWhetherTheBlockIsActiveNow() {
-        val s = OdakState(blockedApps = setOf(x), appsAlways = false)
-        render("blocks-mixed", s) { BlocksScreen(it, {}, {}, {}) }
-        rule.onNodeWithText("Şu an açık, odakta ve programlarda kapanır").assertExists()
+    @Test fun blockedLabelSaysWhetherTheBlockIsActiveNow() {
         val now = System.currentTimeMillis()
-        assertTrue(blockedLabel(s.copy(focus = dev.odak.data.FocusSession(now, now + 600_000)), now).startsWith("Şu an engelli"))
-        assertEquals("Her zaman engelli", blockedLabel(s.copy(appsAlways = true), now))
+        val s = OdakState(blockedApps = setOf(x), focusApps = setOf(x))
+        assertEquals("Şu an açık, odakta kapanır", blockedLabel(s, x, now))
+        assertTrue(blockedLabel(s.copy(focus = dev.odak.data.FocusSession(now, now + 600_000)), x, now).startsWith("Şu an engelli"))
+        assertEquals("Her zaman engelli", blockedLabel(s.copy(focusApps = emptySet()), x, now))
     }
 
-    /** Tek seçim uygulama, site ve akış engellerinin hepsini değiştirir. */
-    @Test fun choosingWhenAppliesToEveryBlock() {
-        render("blocks-switched", full, { rule.onNodeWithText("Belirli saatlerde").performClick() }) { BlocksScreen(it, {}, {}, {}) }
-        assertTrue(app.store.current.scheduledOnly)
+    /** Sekmeye dokunmak yalnızca listeyi gösterir: engeller değişmez, öteki listenin uygulaması görünmez. */
+    @Test fun switchingTheTabChangesNoBlock() {
+        render("blocks-switched", full, { rule.onNodeWithText("Odak sırasında").performClick() }) { BlocksScreen(it, {}, {}, {}) }
+        assertEquals(full, app.store.current)
+        rule.onNodeWithText("Instagram").assertDoesNotExist()
+    }
+
+    /** Bir uygulama aynı anda tek listede durur; kaldırınca ikisinden de çıkar. */
+    @Test fun anAppIsInOneListAtATime() {
+        app.store.update { OdakState() }
+        app.actions.setBlockedApp(x, true, focusOnly = true)
+        assertEquals(setOf(x), app.store.current.focusApps)
+        app.actions.setBlockedApp(x, true)
+        assertTrue(app.store.current.appAlwaysBlocked(x))
+        app.actions.setBlockedApp(x, false)
+        assertEquals(OdakState(), app.store.current)
+    }
+
+    /** Sıkı mod kilitliyken her zaman engelli olan odak listesine taşınamaz. */
+    @Test fun strictModeRefusesMovingToTheFocusList() {
+        val now = System.currentTimeMillis()
+        val s = OdakState(blockedApps = setOf(x), blockedSites = listOf("a.com"), shortsBlocked = setOf("youtube"),
+            strict = dev.odak.data.StrictConfig(enabled = true), focus = dev.odak.data.FocusSession(now, now + 600_000))
+        app.store.update { s }
+        assertEquals(false, app.actions.setBlockedApp(x, true, focusOnly = true))
+        assertEquals(null, app.actions.addName("a.com", focusOnly = true))
+        assertEquals(false, app.actions.setShortBlocked("youtube", true, focusOnly = true))
+        assertEquals(s, app.store.current)
+    }
+
+    /** Eski sürümün tek anahtarı yeni listelere çevrilir, yeni kayıt aynen geri okunur. */
+    @Test fun oldAlwaysFlagsMigrateToTheLists() {
+        val old = dev.odak.data.Store.toJson(full).apply {
+            listOf("focusApps", "focusSites", "focusShorts").forEach { remove(it) }
+            put("appsAlways", false); put("sitesAlways", true); put("shortsAlways", false)
+        }
+        val s = dev.odak.data.Store.fromJson(old)
+        assertEquals(full.blockedApps, s.focusApps)
+        assertEquals(emptySet<String>(), s.focusSites)
+        assertEquals(full.shortsBlocked, s.focusShorts)
+        assertEquals(s, dev.odak.data.Store.fromJson(dev.odak.data.Store.toJson(s)))
     }
 }

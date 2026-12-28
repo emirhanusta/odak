@@ -48,9 +48,9 @@ class RulesTest {
 
     @Test fun domainsAreBlockedOnlyWhileBlockingIsActive() {
         val now = at(2026, 12, 7, 10, 0)
-        val s = OdakState(blockedSites = listOf("youtube.com"), keywords = listOf("bahis"), sitesAlways = false)
+        val s = OdakState(blockedSites = listOf("youtube.com"), keywords = listOf("bahis"), focusSites = setOf("youtube.com", "bahis"))
         assertFalse(Rules.domainBlocked(s, "m.youtube.com", now))
-        assertTrue(Rules.domainBlocked(s.copy(sitesAlways = true), "m.youtube.com", now))
+        assertTrue(Rules.domainBlocked(s.copy(focusSites = emptySet()), "m.youtube.com", now))
         val focused = s.copy(focus = FocusSession(now - 1000, now + 60_000))
         assertTrue(Rules.domainBlocked(focused, "m.youtube.com", now))
         assertTrue(Rules.domainBlocked(focused, "YouTube.com.", now))
@@ -60,7 +60,7 @@ class RulesTest {
 
     @Test fun urlKeywordMatchesPath() {
         val now = at(2026, 12, 7, 10, 0)
-        val s = OdakState(keywords = listOf("shorts"), schedules = listOf(work), sitesAlways = false)
+        val s = OdakState(keywords = listOf("shorts"), schedules = listOf(work), focusSites = setOf("shorts"))
         assertEquals("shorts", Rules.urlBlocked(s, "youtube.com/shorts/abc", now))
         assertNull(Rules.urlBlocked(s, "youtube.com/watch?v=1", now))
     }
@@ -88,7 +88,7 @@ class RulesTest {
         val s = OdakState(shortsBlocked = setOf("youtube"))
         assertTrue(Rules.shortsBlocked(s, yt, now))
         assertFalse(Rules.shortsBlocked(s, dev.odak.core.ShortForm.INSTAGRAM_REELS, now))
-        val focusOnly = s.copy(shortsAlways = false, schedules = listOf(work))
+        val focusOnly = s.copy(focusShorts = setOf("youtube"), schedules = listOf(work))
         assertFalse(Rules.shortsBlocked(focusOnly, yt, now))
         assertTrue(Rules.shortsBlocked(focusOnly, yt, at(2026, 12, 7, 10, 0)))
         assertEquals(listOf(yt), dev.odak.core.ShortForm.forPackage("com.google.android.youtube"))
@@ -103,7 +103,15 @@ class RulesTest {
         val saturday = at(2026, 12, 12, 10, 0)
         val s = OdakState(blockedApps = setOf("com.instagram.android"), schedules = listOf(work))
         assertEquals(BlockKind.ALWAYS, Rules.appReason(s, "com.instagram.android", saturday, null)?.kind)
-        assertNull(Rules.appReason(s.copy(appsAlways = false), "com.instagram.android", saturday, null))
+        assertNull(Rules.appReason(s.copy(focusApps = setOf("com.instagram.android")), "com.instagram.android", saturday, null))
+    }
+
+    @Test fun theTwoSiteListsAreIndependent() {
+        val evening = at(2026, 12, 7, 20, 0)
+        val s = OdakState(blockedSites = listOf("a.com", "b.com"), focusSites = setOf("b.com"), schedules = listOf(work))
+        assertTrue(Rules.domainBlocked(s, "a.com", evening))
+        assertFalse(Rules.domainBlocked(s, "b.com", evening))
+        assertTrue(Rules.domainBlocked(s, "b.com", at(2026, 12, 7, 10, 0)))
     }
 
     @Test fun hourlyOpenLimitBlocksUntilTheOldestOpenLeavesTheHour() {

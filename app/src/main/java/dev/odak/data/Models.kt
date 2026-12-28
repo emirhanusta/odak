@@ -71,14 +71,14 @@ data class OdakState(
     /** Sıkı modun kilitlerinin bu ana kadar askıda olduğu an. */
     val strictPausedUntil: Long = 0,
     val siteFilterEnabled: Boolean = false,
-    /** Siteler ve kelimeler her zaman mı engellensin, yoksa yalnızca odak/program sırasında mı? */
-    val sitesAlways: Boolean = true,
     /** Engellenen kısa video bölümleri ([dev.odak.core.ShortForm.key]). */
     val shortsBlocked: Set<String> = emptySet(),
-    /** Kısa videolar her zaman mı engellensin, yoksa yalnızca odak/program sırasında mı? */
-    val shortsAlways: Boolean = true,
-    /** Engel listesindeki uygulamalar her zaman mı engellensin, yoksa yalnızca odak/program sırasında mı? */
-    val appsAlways: Boolean = true,
+    /** Engellerden yalnızca odak oturumu ya da program sırasında geçerli olanlar; geri kalanı her zaman geçerlidir. */
+    val focusApps: Set<String> = emptySet(),
+    /** Aynı ayrım site ve kelimeler için. */
+    val focusSites: Set<String> = emptySet(),
+    /** Aynı ayrım kısa video bölümleri için. */
+    val focusShorts: Set<String> = emptySet(),
     /** Engel ekranında "bunun yerine" önerilen uygulamalar (en fazla 2). */
     val suggestedApps: List<String> = emptyList(),
     /** Site ve kelime adları listede ve engel ekranında bulanık gösterilsin mi? */
@@ -88,11 +88,7 @@ data class OdakState(
     val attempts: Map<String, Map<String, Int>> = emptyMap(),
     val onboardingDone: Boolean = false,
 ) {
-    /** Bütün engeller günün her saati mi geçerli? */
-    val alwaysOn: Boolean get() = appsAlways && sitesAlways && shortsAlways
-
-    /** Bütün engeller yalnızca odak oturumu ve programlarda mı geçerli? */
-    val scheduledOnly: Boolean get() = !appsAlways && !sitesAlways && !shortsAlways
+    fun appAlwaysBlocked(pkg: String): Boolean = pkg in blockedApps && pkg !in focusApps
 }
 
 enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_HOURLY }

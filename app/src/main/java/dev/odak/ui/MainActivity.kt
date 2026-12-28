@@ -100,6 +100,8 @@ internal fun Root() {
     val state by app.store.state.collectAsStateWithLifecycle()
     val resume = rememberResumeTick()
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    /** Uygulama seçme sayfası hangi liste için açıldı? */
+    var appsForFocus by rememberSaveable { mutableStateOf(false) }
     var sub by rememberSaveable { mutableStateOf<Sub?>(null) }
     var detail by rememberSaveable { mutableStateOf<Pair<String, Period>?>(null) }
 
@@ -138,7 +140,7 @@ internal fun Root() {
             detail != null -> detail?.let { (pkg, p) -> AppDetailScreen(pkg, state, p) { detail = null } }
             sub == Sub.FOCUS -> FocusScreen(state, onBack = { sub = null }, onStrict = { sub = Sub.STRICT })
             sub == Sub.STRICT -> StrictScreen(state, onBack = { sub = null })
-            sub == Sub.APPS -> AppListScreen(state) { sub = null }
+            sub == Sub.APPS -> AppListScreen(state, appsForFocus) { sub = null }
             sub == Sub.SCHEDULES -> SchedulesScreen(state) { sub = null }
             sub == Sub.BLOCK_SCREEN -> BlockScreenSettings(state) { sub = null }
             else -> Column(Modifier.fillMaxSize()) {
@@ -154,7 +156,7 @@ internal fun Root() {
                                 onStats = { tab = Tab.STATS },
                                 onBlocks = { tab = Tab.BLOCKS },
                             )
-                            Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES })
+                            Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { appsForFocus = it; sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES })
                             Tab.STATS -> StatsScreen(state) { pkg, p -> detail = pkg to p }
                             Tab.SETTINGS -> SettingsScreen(
                                 state, resume, needsSetup, requestVpn,

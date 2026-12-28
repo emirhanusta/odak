@@ -79,10 +79,10 @@ class Store(context: Context) {
             s.unlockRequestAt?.let { put("unlockRequestAt", it) }
             put("strictPausedUntil", s.strictPausedUntil)
             put("siteFilterEnabled", s.siteFilterEnabled)
-            put("sitesAlways", s.sitesAlways)
             put("shortsBlocked", JSONArray(s.shortsBlocked.toList()))
-            put("shortsAlways", s.shortsAlways)
-            put("appsAlways", s.appsAlways)
+            put("focusApps", JSONArray(s.focusApps.toList()))
+            put("focusSites", JSONArray(s.focusSites.toList()))
+            put("focusShorts", JSONArray(s.focusShorts.toList()))
             put("suggestedApps", JSONArray(s.suggestedApps))
             put("hideSiteNames", s.hideSiteNames)
             put("message", s.message)
@@ -99,6 +99,13 @@ class Store(context: Context) {
                 if (this == null) emptyList() else List(length()) { getJSONObject(it) }
             fun JSONObject?.longMap(): Map<String, Long> =
                 if (this == null) emptyMap() else keys().asSequence().associateWith { getLong(it) }
+
+            // 0.6.3 ve öncesinde ayrım listenin tamamı için tek anahtardı: kapalıysa hepsi odak listesine taşınır.
+            fun focusOnly(key: String, oldFlag: String, vararg lists: String): Set<String> = when {
+                o.has(key) -> o.optJSONArray(key).strings().toSet()
+                o.optBoolean(oldFlag, true) -> emptySet()
+                else -> lists.flatMap { o.optJSONArray(it).strings() }.toSet()
+            }
 
             val st = o.optJSONObject("strict")
             return OdakState(
@@ -130,10 +137,10 @@ class Store(context: Context) {
                 unlockRequestAt = if (o.has("unlockRequestAt")) o.getLong("unlockRequestAt") else null,
                 strictPausedUntil = o.optLong("strictPausedUntil"),
                 siteFilterEnabled = o.optBoolean("siteFilterEnabled"),
-                sitesAlways = o.optBoolean("sitesAlways", true),
                 shortsBlocked = o.optJSONArray("shortsBlocked")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet(),
-                shortsAlways = o.optBoolean("shortsAlways", true),
-                appsAlways = o.optBoolean("appsAlways", true),
+                focusApps = focusOnly("focusApps", "appsAlways", "blockedApps"),
+                focusSites = focusOnly("focusSites", "sitesAlways", "blockedSites", "keywords"),
+                focusShorts = focusOnly("focusShorts", "shortsAlways", "shortsBlocked"),
                 suggestedApps = o.optJSONArray("suggestedApps")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
                 hideSiteNames = o.optBoolean("hideSiteNames", true),
                 message = o.optString("message", OdakState().message),

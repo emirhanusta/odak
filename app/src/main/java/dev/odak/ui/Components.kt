@@ -86,12 +86,12 @@ fun OdakSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean =
 }
 
 @Composable
-fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun Segmented(options: List<String>, selected: Int, background: Color = C.Surface, onSelect: (Int) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(C.Surface)
+            .background(background)
             .padding(4.dp),
     ) {
         options.forEachIndexed { i, label ->

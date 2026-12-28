@@ -136,7 +136,7 @@ fun TodayScreen(
         UsageCard(usage, onStats)
 
         // Limitli uygulamalarda ne kadar kaldığı. Her zaman engelli olanda limitin etkisi yok.
-        val limits = state.limits.values.filter { (it.minutes > 0 || it.opens > 0) && !(state.appsAlways && it.pkg in state.blockedApps) }
+        val limits = state.limits.values.filter { (it.minutes > 0 || it.opens > 0) && !state.appAlwaysBlocked(it.pkg) }
         val day = usage?.day
         if (limits.isNotEmpty() && day != null) {
             SectionTitle("Limitler")
@@ -154,19 +154,21 @@ private const val WAITING = "Engeller beklemede"
 
 /** Koruma durumunun başlığı ve açıklaması. */
 private fun protection(state: OdakState, now: Long): Pair<String, String> {
-    val sites = state.blockedSites.size + state.keywords.size
+    if (state.blockedApps.isEmpty() && state.blockedSites.isEmpty() && state.keywords.isEmpty() && state.shortsBlocked.isEmpty()) {
+        return NO_BLOCKS to "Uygulama ya da site seçmek için dokun"
+    }
+    // Yalnızca şu an gerçekten çalışan engeller sayılır.
+    val all = Rules.blockingActive(state, now)
+    val apps = state.blockedApps.count { all || it !in state.focusApps }
+    val sites = (state.blockedSites + state.keywords).count { all || it !in state.focusSites }
+    val shorts = state.shortsBlocked.count { all || it !in state.focusShorts }
     val counts = listOfNotNull(
-        state.blockedApps.size.takeIf { it > 0 }?.let { "$it uygulama" },
+        apps.takeIf { it > 0 }?.let { "$it uygulama" },
         sites.takeIf { it > 0 }?.let { "$it site" },
-        state.shortsBlocked.size.takeIf { it > 0 }?.let { "$it akış" },
+        shorts.takeIf { it > 0 }?.let { "$it akış" },
     ).joinToString(" · ")
-    if (counts.isEmpty()) return NO_BLOCKS to "Uygulama ya da site seçmek için dokun"
-    val active = Rules.activeSchedules(state, now).maxByOrNull { it.second }
-    val anyAlways = (state.appsAlways && state.blockedApps.isNotEmpty()) || (state.sitesAlways && sites > 0) ||
-        (state.shortsAlways && state.shortsBlocked.isNotEmpty())
     return when {
-        Rules.focusActive(state, now) || anyAlways -> "Engeller açık" to counts
-        active != null -> "Engeller açık" to "${active.first.name}, ${dayAndClock(active.second)} saatine kadar"
+        counts.isNotEmpty() -> "Engeller açık" to counts
         else -> {
             val next = state.schedules.filter { it.enabled }.mapNotNull { sc -> Rules.scheduleNextStart(sc, now)?.let { sc to it } }.minByOrNull { it.second }
             WAITING to (next?.let { "Sıradaki: ${it.first.name}, ${dayAndClock(it.second)}" } ?: "Odak oturumu başlatınca devreye girer")

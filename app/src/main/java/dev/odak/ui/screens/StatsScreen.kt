@@ -51,6 +51,7 @@ import dev.odak.ui.AppIcon
 import dev.odak.ui.ChangeText
 import dev.odak.ui.OdakCard
 import dev.odak.ui.roundCount
+import dev.odak.ui.Pill
 import dev.odak.ui.ProgressLine
 import dev.odak.ui.Segmented
 import dev.odak.ui.SectionTabs
@@ -71,6 +72,7 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
     val resume = rememberResumeTick()
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
     var showAll by rememberSaveable { mutableStateOf(false) }
+    var insightFilter by rememberSaveable { mutableStateOf(InsightFilter.ALL) }
     var section by rememberSaveable { mutableStateOf(StatsSection.GENERAL) }
     val report by produceState<StatsReport?>(null, period, resume) {
         value = withContext(Dispatchers.IO) {
@@ -114,7 +116,7 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
                             SectionTitle("Haftalık yoğunluk")
                             HeatCard(r)
                         }
-                        StatsSection.INSIGHTS -> InsightsSection(r)
+                        StatsSection.INSIGHTS -> InsightsSection(r, insightFilter) { insightFilter = it }
                     }
                 }
             }
@@ -212,10 +214,23 @@ private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Uni
     }
 }
 
+/** Analiz filtresi; bilgi türündekiler ne iyi ne kötü olduğu için yalnızca "Tümü"nde görünür. */
+private enum class InsightFilter(val label: String, val empty: String, val kinds: Set<InsightKind>) {
+    ALL("Tümü", "Bu dönemde öne çıkan bir değişiklik yok.", InsightKind.entries.toSet()),
+    GOOD("İyi giden", "Bu dönemde öne çıkan bir iyileşme yok.", setOf(InsightKind.DOWN, InsightKind.GOOD)),
+    ATTENTION("Dikkat", "Bu dönemde dikkat edilecek bir şey yok.", setOf(InsightKind.UP, InsightKind.WARN)),
+}
+
 @Composable
-private fun InsightsSection(r: StatsReport) {
-    if (r.insights.isEmpty()) Text("Bu dönemde öne çıkan bir değişiklik yok.", color = C.Muted)
-    r.insights.forEach { ins ->
+private fun InsightsSection(r: StatsReport, filter: InsightFilter, onFilter: (InsightFilter) -> Unit) {
+    if (r.insights.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        InsightFilter.entries.forEach { f ->
+            Pill("${f.label} ${r.insights.count { it.kind in f.kinds }}", selected = f == filter, onClick = { onFilter(f) })
+        }
+    }
+    val shown = r.insights.filter { it.kind in filter.kinds }
+    if (shown.isEmpty()) Text((if (r.insights.isEmpty()) InsightFilter.ALL else filter).empty, color = C.Muted)
+    shown.forEach { ins ->
         val (fg, bg, glyph) = when (ins.kind) {
             InsightKind.UP -> Triple(C.Amber, C.AmberDark, "↑")
             InsightKind.DOWN -> Triple(C.Mint, C.MintDark, "↓")

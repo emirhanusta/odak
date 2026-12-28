@@ -165,6 +165,19 @@ class ScreensTest {
     @Test fun statsHours() = statsSection("stats-hours", "Saatler", "Haftalık yoğunluk")
     @Test fun statsInsights() = statsSection("stats-insights", "Analizler", "En yoğun saatin", substring = true)
 
+    /** "Dikkat" yalnızca artışları, "İyi giden" yalnızca iyileşmeleri gösterir; bilgi notları ikisinde de yoktur. */
+    @Test fun insightsCanBeFiltered() {
+        fun tap(t: String) { rule.onNodeWithText(t, substring = true).performClick(); rule.mainClock.advanceTimeBy(300) }
+        render("stats-insights-filter", full, { tap("Analizler"); tap("Dikkat ") }) { StatsScreen(it) { _, _ -> } }
+        rule.onNodeWithText("Ekran süren", substring = true).assertExists()
+        rule.onNodeWithText("En yoğun saatin", substring = true).assertDoesNotExist()
+        tap("İyi giden ")
+        rule.onNodeWithText("Ekran süren", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("En yoğun saatin", substring = true).assertDoesNotExist()
+        tap("Tümü ")
+        rule.onNodeWithText("En yoğun saatin", substring = true).assertExists()
+    }
+
     private fun statsSection(name: String, tab: String, shows: String, substring: Boolean = false) {
         render(name, full, { rule.onNodeWithText(tab).performClick() }) { StatsScreen(it) { _, _ -> } }
         rule.onNodeWithText(shows, substring = substring).assertExists()

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,7 +51,7 @@ import dev.odak.ui.OdakCard
 import dev.odak.ui.roundCount
 import dev.odak.ui.ProgressLine
 import dev.odak.ui.Segmented
-import dev.odak.ui.SecondaryButton
+import dev.odak.ui.SectionTabs
 import dev.odak.ui.SectionTitle
 import dev.odak.ui.rememberResumeTick
 import dev.odak.ui.theme.C
@@ -67,142 +68,159 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
     val resume = rememberResumeTick()
     var period by rememberSaveable { mutableStateOf(Period.WEEK) }
     var showAll by rememberSaveable { mutableStateOf(false) }
-    var showDetails by rememberSaveable { mutableStateOf(false) }
+    var section by rememberSaveable { mutableStateOf(StatsSection.GENERAL) }
     val report by produceState<StatsReport?>(null, period, resume) {
-        value = null
         value = withContext(Dispatchers.IO) {
             if (!Permissions.usageAccess(context)) null
             else Stats.build(period, app.store.current, { a, b -> app.summaries.days(a, b) }, app.catalog)
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Özet", style = MaterialTheme.typography.headlineMedium)
-        Segmented(Period.entries.map { it.label }, period.ordinal) { period = Period.entries[it] }
-        val r = report
-        if (!Permissions.usageAccess(context)) {
-            Text("Özet için \"Kullanım erişimi\" izni gerekiyor. Ayarlar > İzinler'den verebilirsin.", color = C.Muted)
-            return@Column
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Özet", style = MaterialTheme.typography.headlineMedium)
+            SectionTabs(StatsSection.entries.map { it.label }, section.ordinal) { section = StatsSection.entries[it] }
+            Segmented(Period.entries.map { it.label }, period.ordinal) { period = Period.entries[it] }
         }
-        if (r == null) {
-            Text("Hesaplanıyor…", color = C.Muted)
-            return@Column
-        }
-        TotalCard(r)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile(Modifier.weight(1f), r.unlocksPerDay.roundToInt().toString(), if (r.period == Period.DAY) "ekran açma" else "ekran açma / gün")
-            Tile(Modifier.weight(1f), r.attempts.toString(), "engellenen deneme", C.Amber)
-            Tile(Modifier.weight(1f), Stats.duration(r.focusMs).ifEmpty { "0 dk" }, "odakta geçen", C.Mint)
-        }
-        if (r.period == Period.MONTH && r.dayCount < 10) {
-            Text("Not: Android eski kullanım verisini yalnızca birkaç gün saklar. Odak her gün özet kaydettiği için aylık görünüm zamanla dolacak.",
-                fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
-        }
-
-        SectionTitle("Uygulamalar")
-        OdakCard(padding = 16.dp, radius = 18.dp) {
-            val max = r.apps.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
-            if (r.apps.isEmpty()) Text("Bu dönemde kullanım yok.", color = C.Muted, fontSize = 13.sp)
-            r.apps.take(if (showAll) r.apps.size else TOP_APPS).forEachIndexed { i, a ->
-                Row(Modifier.clickable { onApp(a.pkg, r.period) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AppIcon(a.pkg, 38.dp)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row {
-                            Text(a.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
-                            Text(Stats.duration(a.ms) + perDay(r), fontSize = 13.sp, color = C.Text2)
+        // Her bölüm kendi başından başlar.
+        key(section) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                val r = report
+                when {
+                    !Permissions.usageAccess(context) ->
+                        Text("Özet için \"Kullanım erişimi\" izni gerekiyor. Ayarlar > İzinler'den verebilirsin.", color = C.Muted)
+                    r == null -> Text("Hesaplanıyor…", color = C.Muted)
+                    else -> when (section) {
+                        StatsSection.GENERAL -> GeneralSection(r)
+                        StatsSection.APPS -> AppsSection(r, showAll, { showAll = !showAll }, onApp)
+                        StatsSection.HOURS -> {
+                            HourlyCard(r)
+                            SectionTitle("Haftalık yoğunluk")
+                            HeatCard(r)
                         }
-                        ProgressLine(a.ms.toFloat() / max, C.Palette[i % C.Palette.size], 5.dp)
-                        Row {
-                            val opens = roundCount(a.opens)
-                            Text("$opens kez açıldı" + perDay(r), fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f))
-                            ChangeText(a.change, 11)
-                        }
-                    }
-                    Text("›", fontSize = 18.sp, color = C.Muted)
-                }
-            }
-            if (r.apps.size > TOP_APPS) Text(if (showAll) "Daha az göster" else "Tümünü göster (${r.apps.size})",
-                color = C.Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth().clickable { showAll = !showAll }.padding(top = 4.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        }
-
-        if (r.insights.isNotEmpty()) SectionTitle("Öne çıkanlar")
-        r.insights.take(if (showDetails) r.insights.size else 2).forEach { ins ->
-            val (fg, bg, glyph) = when (ins.kind) {
-                InsightKind.UP -> Triple(C.Amber, C.AmberDark, "↑")
-                InsightKind.DOWN -> Triple(C.Mint, C.MintDark, "↓")
-                InsightKind.WARN -> Triple(C.Amber, C.AmberDark, "!")
-                InsightKind.GOOD -> Triple(C.Mint, C.MintDark, "✓")
-                InsightKind.INFO -> Triple(C.Lilac, C.LilacDark, "i")
-            }
-            OdakCard(padding = 14.dp, radius = 16.dp) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(bg), contentAlignment = Alignment.Center) {
-                        Text(glyph, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(ins.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(ins.text, fontSize = 13.sp, color = C.Muted, lineHeight = 19.sp)
+                        StatsSection.INSIGHTS -> InsightsSection(r)
                     }
                 }
             }
         }
-
-        SecondaryButton(if (showDetails) "Ayrıntıları gizle" else "Ayrıntıları göster", onClick = { showDetails = !showDetails })
-        if (showDetails) {
-            SectionTitle("Saatlere göre")
-            HourlyCard(r)
-
-            SectionTitle("Haftalık yoğunluk haritası")
-            HeatCard(r)
-
-            if (r.categories.isNotEmpty()) {
-                SectionTitle("Kategoriler")
-                OdakCard {
-                    val total = r.categories.sumOf { it.ms }.coerceAtLeast(1)
-                    Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        r.categories.forEachIndexed { i, c ->
-                            if (c.ms > 0) Box(Modifier.weight(c.ms.toFloat() / total).fillMaxHeight().background(C.Palette[i % C.Palette.size]))
-                        }
-                    }
-                    r.categories.forEachIndexed { i, c ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(C.Palette[i % C.Palette.size]))
-                            Text(c.name, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                            Text(Stats.duration(c.ms) + perDay(r), fontSize = 14.sp, color = C.Text2)
-                            ChangeText(c.change)
-                        }
-                    }
-                }
-            }
-
-            SectionTitle("Alışkanlıklar")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Habit(Modifier.weight(1f), "İlk açılış", r.avgFirstUseMin?.let { Stats.clock(it) } ?: "–", "ortalama")
-                Habit(Modifier.weight(1f), "Son kullanım", r.avgLastUseMin?.let { Stats.clock(it) } ?: "–", "ortalama",
-                    amber = (r.avgLastUseMin ?: 0) >= 23 * 60)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val l = r.longest
-                Habit(Modifier.weight(1f), "En uzun oturum", l?.let { Stats.duration(it.second) } ?: "–",
-                    l?.let {
-                        val t = Instant.ofEpochMilli(it.third).atZone(ZoneId.systemDefault())
-                        "${app.catalog.label(it.first).take(14)}, ${Stats.DAY_SHORT[t.dayOfWeek.value - 1]} %02d:%02d".format(t.hour, t.minute)
-                    } ?: "")
-                val s = r.avgSessionMs / 1000
-                Habit(Modifier.weight(1f), "Ortalama oturum", if (s >= 60) "${s / 60} dk ${s % 60} sn" else "$s sn", "açılış başına")
-            }
-        }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
-/** Özette ilk bakışta gösterilen uygulama sayısı. */
-private const val TOP_APPS = 5
+private enum class StatsSection(val label: String) {
+    GENERAL("Genel"), APPS("Uygulamalar"), HOURS("Saatler"), INSIGHTS("Analizler")
+}
+
+@Composable
+private fun GeneralSection(r: StatsReport) {
+    TotalCard(r)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Tile(Modifier.weight(1f), r.unlocksPerDay.roundToInt().toString(), if (r.period == Period.DAY) "ekran açma" else "ekran açma / gün")
+        Tile(Modifier.weight(1f), r.attempts.toString(), "engellenen", C.Amber)
+        Tile(Modifier.weight(1f), Stats.duration(r.focusMs).ifEmpty { "0 dk" }, "odakta geçen", C.Mint)
+    }
+    if (r.period == Period.MONTH && r.dayCount < 10) {
+        Text("Not: Android eski kullanım verisini yalnızca birkaç gün saklar. Odak her gün özet kaydettiği için aylık görünüm zamanla dolacak.",
+            fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
+    }
+
+    SectionTitle("Alışkanlıklar")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Habit(Modifier.weight(1f), "İlk açılış", r.avgFirstUseMin?.let { Stats.clock(it) } ?: "–", "ortalama")
+        Habit(Modifier.weight(1f), "Son kullanım", r.avgLastUseMin?.let { Stats.clock(it) } ?: "–", "ortalama",
+            amber = (r.avgLastUseMin ?: 0) >= 23 * 60)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val l = r.longest
+        Habit(Modifier.weight(1f), "En uzun oturum", l?.let { Stats.duration(it.second) } ?: "–",
+            l?.let {
+                val t = Instant.ofEpochMilli(it.third).atZone(ZoneId.systemDefault())
+                "${OdakApp.instance.catalog.label(it.first).take(14)}, ${Stats.DAY_SHORT[t.dayOfWeek.value - 1]} %02d:%02d".format(t.hour, t.minute)
+            } ?: "")
+        val s = r.avgSessionMs / 1000
+        Habit(Modifier.weight(1f), "Ortalama oturum", if (s >= 60) "${s / 60} dk ${s % 60} sn" else "$s sn", "açılış başına")
+    }
+}
+
+@Composable
+private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Unit, onApp: (String, Period) -> Unit) {
+    OdakCard(padding = 16.dp, radius = 18.dp) {
+        val max = r.apps.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
+        if (r.apps.isEmpty()) Text("Bu dönemde kullanım yok.", color = C.Muted, fontSize = 13.sp)
+        r.apps.take(if (showAll) r.apps.size else TOP_APPS).forEachIndexed { i, a ->
+            Row(Modifier.clickable { onApp(a.pkg, r.period) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppIcon(a.pkg, 38.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row {
+                        Text(a.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(Stats.duration(a.ms) + perDay(r), fontSize = 13.sp, color = C.Text2)
+                    }
+                    ProgressLine(a.ms.toFloat() / max, C.Palette[i % C.Palette.size], 5.dp)
+                    Row {
+                        val opens = roundCount(a.opens)
+                        Text("$opens kez açıldı" + perDay(r), fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f))
+                        ChangeText(a.change, 11)
+                    }
+                }
+                Text("›", fontSize = 18.sp, color = C.Muted)
+            }
+        }
+        if (r.apps.size > TOP_APPS) Text(if (showAll) "Daha az göster" else "Tümünü göster (${r.apps.size})",
+            color = C.Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.fillMaxWidth().clickable { onToggleAll() }.padding(top = 4.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+
+    if (r.categories.isNotEmpty()) {
+        SectionTitle("Kategoriler")
+        OdakCard {
+            val total = r.categories.sumOf { it.ms }.coerceAtLeast(1)
+            Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                r.categories.forEachIndexed { i, c ->
+                    if (c.ms > 0) Box(Modifier.weight(c.ms.toFloat() / total).fillMaxHeight().background(C.Palette[i % C.Palette.size]))
+                }
+            }
+            r.categories.forEachIndexed { i, c ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(C.Palette[i % C.Palette.size]))
+                    Text(c.name, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text(Stats.duration(c.ms) + perDay(r), fontSize = 14.sp, color = C.Text2)
+                    ChangeText(c.change)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightsSection(r: StatsReport) {
+    if (r.insights.isEmpty()) Text("Bu dönemde öne çıkan bir değişiklik yok.", color = C.Muted)
+    r.insights.forEach { ins ->
+        val (fg, bg, glyph) = when (ins.kind) {
+            InsightKind.UP -> Triple(C.Amber, C.AmberDark, "↑")
+            InsightKind.DOWN -> Triple(C.Mint, C.MintDark, "↓")
+            InsightKind.WARN -> Triple(C.Amber, C.AmberDark, "!")
+            InsightKind.GOOD -> Triple(C.Mint, C.MintDark, "✓")
+            InsightKind.INFO -> Triple(C.Lilac, C.LilacDark, "i")
+        }
+        OdakCard(padding = 14.dp, radius = 16.dp) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(bg), contentAlignment = Alignment.Center) {
+                    Text(glyph, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(ins.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(ins.text, fontSize = 13.sp, color = C.Muted, lineHeight = 19.sp)
+                }
+            }
+        }
+    }
+}
+
+/** "Tümünü göster"e dokunmadan listelenen uygulama sayısı. */
+private const val TOP_APPS = 8
 
 private fun perDay(r: StatsReport) = if (r.period == Period.DAY) "" else " / gün"
 

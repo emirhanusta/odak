@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -108,6 +110,27 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Medium,
                     color = if (i == selected) C.Text else C.Muted,
                 )
+            }
+        }
+    }
+}
+
+/** Sayfanın bölümleri arasında geçiş; [Segmented] ile karışmasın diye altı çizili yazı olarak çizilir. */
+@Composable
+fun SectionTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        options.forEachIndexed { i, label ->
+            Column(
+                Modifier.width(IntrinsicSize.Max).clip(RoundedCornerShape(8.dp)).clickable { onSelect(i) }.padding(horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.height(42.dp), contentAlignment = Alignment.Center) {
+                    Text(label, fontSize = 15.sp, maxLines = 1,
+                        fontWeight = if (i == selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (i == selected) C.Text else C.Muted)
+                }
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
+                    .background(if (i == selected) C.Mint else Color.Transparent))
             }
         }
     }

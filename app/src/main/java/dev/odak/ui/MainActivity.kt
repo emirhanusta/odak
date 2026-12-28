@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +94,7 @@ fun rememberResumeTick(): Int {
 }
 
 @Composable
-private fun Root() {
+internal fun Root() {
     val app = OdakApp.instance
     val context = LocalContext.current
     val state by app.store.state.collectAsStateWithLifecycle()
@@ -101,6 +102,9 @@ private fun Root() {
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var sub by rememberSaveable { mutableStateOf<Sub?>(null) }
     var detail by rememberSaveable { mutableStateOf<Pair<String, Period>?>(null) }
+
+    // Alt sayfadan dönünce sekme bırakıldığı gibi kalsın (seçili bölüm, dönem).
+    val tabStates = rememberSaveableStateHolder()
 
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode == Activity.RESULT_OK) {
@@ -139,24 +143,26 @@ private fun Root() {
             sub == Sub.BLOCK_SCREEN -> BlockScreenSettings(state) { sub = null }
             else -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
-                    when (tab) {
-                        Tab.TODAY -> TodayScreen(
-                            state = state,
-                            needsSetup = needsSetup,
-                            onFocus = { sub = Sub.FOCUS },
-                            onStrict = { sub = Sub.STRICT },
-                            onSetup = { sub = Sub.SETUP },
-                            onStats = { tab = Tab.STATS },
-                            onBlocks = { tab = Tab.BLOCKS },
-                        )
-                        Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES })
-                        Tab.STATS -> StatsScreen(state) { pkg, p -> detail = pkg to p }
-                        Tab.SETTINGS -> SettingsScreen(
-                            state, resume, needsSetup, requestVpn,
-                            onStrict = { sub = Sub.STRICT },
-                            onBlockScreen = { sub = Sub.BLOCK_SCREEN },
-                            onSetup = { sub = Sub.SETUP },
-                        )
+                    tabStates.SaveableStateProvider(tab) {
+                        when (tab) {
+                            Tab.TODAY -> TodayScreen(
+                                state = state,
+                                needsSetup = needsSetup,
+                                onFocus = { sub = Sub.FOCUS },
+                                onStrict = { sub = Sub.STRICT },
+                                onSetup = { sub = Sub.SETUP },
+                                onStats = { tab = Tab.STATS },
+                                onBlocks = { tab = Tab.BLOCKS },
+                            )
+                            Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES })
+                            Tab.STATS -> StatsScreen(state) { pkg, p -> detail = pkg to p }
+                            Tab.SETTINGS -> SettingsScreen(
+                                state, resume, needsSetup, requestVpn,
+                                onStrict = { sub = Sub.STRICT },
+                                onBlockScreen = { sub = Sub.BLOCK_SCREEN },
+                                onSetup = { sub = Sub.SETUP },
+                            )
+                        }
                     }
                 }
                 BottomBar(tab) { tab = it }

@@ -20,12 +20,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.odak.core.Period
 import dev.odak.data.AppLimit
 import dev.odak.data.OdakState
 import dev.odak.data.Schedule
+import dev.odak.ui.Root
 import dev.odak.ui.screens.AppDetailScreen
 import dev.odak.ui.screens.AppListScreen
 import dev.odak.ui.screens.AppRuleEditor
@@ -140,8 +142,29 @@ class ScreensTest {
     @Test fun focus() = render("focus", full.copy(focus = dev.odak.data.FocusSession(System.currentTimeMillis() - 600_000,
         System.currentTimeMillis() + 1_500_000))) { FocusScreen(it, {}, {}) }
 
-    @Test fun statsDetails() = render("stats-details", full, { rule.onNodeWithText("Ayrıntıları göster").performClick() }) { StatsScreen(it) { _, _ -> } }
+    @Test fun statsApps() = statsSection("stats-apps", "Uygulamalar", "Kategoriler")
+    @Test fun statsHours() = statsSection("stats-hours", "Saatler", "Haftalık yoğunluk")
+    @Test fun statsInsights() = statsSection("stats-insights", "Analizler", "En yoğun saatin", substring = true)
+
+    private fun statsSection(name: String, tab: String, shows: String, substring: Boolean = false) {
+        render(name, full, { rule.onNodeWithText(tab).performClick() }) { StatsScreen(it) { _, _ -> } }
+        rule.onNodeWithText(shows, substring = substring).assertExists()
+    }
+
     @Test fun strictLocks() = render("strict-locks", full, { rule.onNodeWithText("Göster").performClick() }) { StrictScreen(it) {} }
+
+    /** Uygulama ayrıntısından dönünce Özet, seçili bölümde kalır. */
+    @Test fun statsKeepsItsSectionAfterAppDetail() {
+        fun settle() = repeat(10) { rule.mainClock.advanceTimeBy(100); Thread.sleep(50) }
+        render("stats-back", full, {
+            rule.onNodeWithText("Özet").performClick(); settle()
+            rule.onNodeWithText("Uygulamalar").performClick(); settle()
+            rule.onNodeWithText("kez açıldı", substring = true).performClick(); settle()
+            rule.onNodeWithText("Haftanın günleri").assertExists()
+            rule.onNodeWithContentDescription("Geri").performClick(); settle()
+        }) { Root() }
+        rule.onNodeWithText("Kategoriler").assertExists()
+    }
 
     /** Panelde seçilen limit ve engel tek Kaydet ile yazılır. */
     @Test fun savingTheAppRuleStoresLimitAndBlock() {

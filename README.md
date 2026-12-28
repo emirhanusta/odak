@@ -8,7 +8,7 @@ Kişisel kullanım için uygulama ve site engelleyici (Android 13+). Kotlin + Je
 - **Günlük limitler:** Uygulama başına günlük süre veya açılış limiti; dolunca gün sonuna kadar engel.
 - **Site engeli:** Yerel VPN ile DNS filtresi (trafik telefondan çıkmaz) ve tarayıcı adres çubuğunda anahtar kelime kontrolü (Chrome, Brave, Edge, Firefox, Samsung Internet, Opera, DuckDuckGo).
 - **Sıkı mod:** Oturum ya da program sürerken oturumu bitirme, listeden çıkarma, programı gevşetme, Odak'ın ayar ve kaldırma ekranları, saat ayarı kilitlenir. Acil çıkış: kapalı, 10 dk bekleme ya da uzun metin yazma.
-- **Özet:** Gün/hafta/ay ekran süresi, saatlik dağılım ve en yoğun saat, 4 haftalık ısı haritası, otomatik analizler, kategori ve uygulama bazında artış/azalış, alışkanlıklar.
+- **Özet:** Genel, Uygulamalar, Saatler ve Analizler bölümleri. Gün/hafta/ay ekran süresi, saatlik dağılım ve en yoğun saat, 4 haftalık ısı haritası, otomatik analizler, kategori ve uygulama bazında artış/azalış, alışkanlıklar.
 
 ## Derleme
 

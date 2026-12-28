@@ -40,6 +40,7 @@ import dev.odak.ui.screens.SetupScreen
 import dev.odak.ui.screens.StatsScreen
 import dev.odak.ui.screens.StrictScreen
 import dev.odak.ui.screens.TodayScreen
+import dev.odak.ui.screens.blockedLabel
 import dev.odak.ui.theme.C
 import dev.odak.ui.theme.OdakTheme
 import org.junit.Assert.assertEquals
@@ -181,6 +182,16 @@ class ScreensTest {
             rule.onNodeWithText("Kaydet").performClick()
         }) { AppRuleEditor(x, it) {} }
         assertEquals(AppLimit(x, 45), app.store.current.limits[x])
+    }
+
+    /** Engel o an çalışmıyorsa satır "engelli" demez. */
+    @Test fun blockedRowSaysWhetherTheBlockIsActiveNow() {
+        val s = OdakState(blockedApps = setOf(x), appsAlways = false)
+        render("blocks-mixed", s) { BlocksScreen(it, {}, {}, {}) }
+        rule.onNodeWithText("Şu an açık, odakta ve programlarda kapanır").assertExists()
+        val now = System.currentTimeMillis()
+        assertTrue(blockedLabel(s.copy(focus = dev.odak.data.FocusSession(now, now + 600_000)), now).startsWith("Şu an engelli"))
+        assertEquals("Her zaman engelli", blockedLabel(s.copy(appsAlways = true), now))
     }
 
     /** Tek seçim uygulama, site ve akış engellerinin hepsini değiştirir. */

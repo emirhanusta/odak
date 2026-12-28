@@ -28,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
+import dev.odak.core.Rules
 import dev.odak.core.ShortForm
 import dev.odak.data.OdakState
 import dev.odak.ui.AppIcon
@@ -56,6 +58,7 @@ import dev.odak.ui.Segmented
 import dev.odak.ui.SwitchRow
 import dev.odak.ui.lockedToast
 import dev.odak.ui.theme.C
+import kotlinx.coroutines.delay
 import dev.odak.ui.toast
 
 /** Bütün engeller tek sayfada: ne zaman, hangi uygulamalar, hangi siteler, hangi akışlar. */
@@ -86,9 +89,13 @@ private fun WhenSection(state: OdakState, onSchedules: () -> Unit) {
         when (selected) {
             0 -> "Engellediklerin günün her saati kapalı."
             1 -> "Engellediklerin yalnızca programlarda ve odak oturumunda kapalı."
-            else -> "Uygulamalar, siteler ve akışlar şu an farklı ayarlı. Birini seçince hepsine uygulanır."
+            else -> {
+                fun whenOf(always: Boolean) = if (always) "her zaman" else "yalnızca programlarda ve odakta"
+                "Uygulamalar ${whenOf(state.appsAlways)}, siteler ${whenOf(state.sitesAlways)}, akışlar ${whenOf(state.shortsAlways)} kapalı. " +
+                    "Yukarıdan birini seçince hepsine uygulanır."
+            }
         },
-        fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp,
+        fontSize = 13.sp, color = if (selected == -1) C.Amber else C.Muted, lineHeight = 18.sp,
     )
     val on = state.schedules.filter { it.enabled }
     val names = on.joinToString(", ") { it.name }
@@ -107,10 +114,19 @@ private fun WhenSection(state: OdakState, onSchedules: () -> Unit) {
     }
 }
 
+/** Listedeki bir uygulamanın gerçek durumu: engel şu an çalışmıyorsa "engelli" demez. */
+internal fun blockedLabel(state: OdakState, now: Long): String {
+    if (state.appsAlways) return "Her zaman engelli"
+    val until = Rules.blockEndsAt(state, now) ?: return "Şu an açık, odakta ve programlarda kapanır"
+    return "Şu an engelli, ${dayAndClock(until)} saatine kadar"
+}
+
 @Composable
 private fun AppsSection(state: OdakState, onApps: () -> Unit) {
     val app = OdakApp.instance
     var ruleFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(15_000); value = System.currentTimeMillis() } }
+    val closed = state.appsAlways || Rules.blockingActive(state, now)
     val pkgs = remember(state.blockedApps, state.limits) {
         (state.blockedApps + state.limits.keys).sortedWith(
             compareByDescending<String> { it in state.blockedApps }.thenBy { app.catalog.label(it).lowercase() })
@@ -122,8 +138,8 @@ private fun AppsSection(state: OdakState, onApps: () -> Unit) {
             val limit = state.limits[pkg]
             ListRow(
                 app.catalog.label(pkg),
-                listOfNotNull(if (blocked) "Engelli" else null, limit?.summary().takeIf { !blocked || !state.appsAlways }).joinToString(" · "),
-                textColor = if (blocked) C.Mint else C.Amber,
+                listOfNotNull(if (blocked) blockedLabel(state, now) else null, limit?.summary().takeIf { !blocked || !state.appsAlways }).joinToString(" · "),
+                textColor = if (blocked && closed) C.Mint else C.Amber,
                 leading = { AppIcon(pkg) },
                 onClick = { ruleFor = pkg },
             )

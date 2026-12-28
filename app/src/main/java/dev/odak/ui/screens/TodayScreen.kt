@@ -135,8 +135,8 @@ fun TodayScreen(
         FocusCard(state, now, minutes, { minutes = it }, onFocus)
         UsageCard(usage, onStats)
 
-        // Limitli uygulamalarda ne kadar kaldığı.
-        val limits = state.limits.values.filter { it.minutes > 0 || it.opens > 0 }
+        // Limitli uygulamalarda ne kadar kaldığı. Her zaman engelli olanda limitin etkisi yok.
+        val limits = state.limits.values.filter { (it.minutes > 0 || it.opens > 0) && !(state.appsAlways && it.pkg in state.blockedApps) }
         val day = usage?.day
         if (limits.isNotEmpty() && day != null) {
             SectionTitle("Limitler")
@@ -259,7 +259,7 @@ private fun DurationChip(modifier: Modifier, label: String, selected: Boolean, o
     }
 }
 
-private fun dayAndClock(t: Long): String {
+internal fun dayAndClock(t: Long): String {
     val z = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault())
     val c = "%02d:%02d".format(z.hour, z.minute)
     return when (ChronoUnit.DAYS.between(LocalDate.now(), z.toLocalDate())) {

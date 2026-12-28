@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
@@ -102,12 +103,15 @@ fun TodayScreen(
                 Text(LocalDate.now().format(DateTimeFormatter.ofPattern("d MMMM EEEE", Locale("tr"))), fontSize = 13.sp, color = C.Muted)
                 Text("Bugün", style = MaterialTheme.typography.headlineMedium)
             }
-            if (state.strict.enabled) Row(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(C.MintDark).clickable(onClick = onStrict).padding(horizontal = 12.dp, vertical = 10.dp),
+            // Kapalıyken de görünür ki özellik Ayarlar'da saklı kalmasın.
+            val strict = state.strict.enabled
+            val tint = if (strict) C.Mint else C.Muted
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).background(if (strict) C.MintDark else C.Surface).clickable(onClick = onStrict).padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(Icons.Outlined.Lock, null, tint = C.Mint, modifier = Modifier.size(14.dp))
-                Text("Sıkı mod", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = C.Mint)
+                Icon(if (strict) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null, tint = tint, modifier = Modifier.size(14.dp))
+                Text(if (strict) "Sıkı mod açık" else "Sıkı mod kapalı", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
             }
         }
 

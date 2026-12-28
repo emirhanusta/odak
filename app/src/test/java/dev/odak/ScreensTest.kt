@@ -126,6 +126,16 @@ class ScreensTest {
     }
 
     @Test fun today() = render("today", full) { TodayScreen(it, false, {}, {}, {}, {}, {}) }
+    /** Sıkı mod düğmesi kapalıyken de görünür ve sayfasını açar. */
+    @Test fun todayShowsStrictModeWhenOffAndOn() {
+        var opened = 0
+        render("today-strict", full, {
+            rule.onNodeWithText("Sıkı mod kapalı").performClick()
+            app.store.update { it.copy(strict = it.strict.copy(enabled = true)) }
+        }) { TodayScreen(it, false, {}, { opened++ }, {}, {}, {}) }
+        rule.onNodeWithText("Sıkı mod açık").assertExists()
+        assertEquals(1, opened)
+    }
     @Test fun todayEmpty() = render("today-empty", OdakState()) { TodayScreen(it, true, {}, {}, {}, {}, {}) }
     @Test fun blocks() = render("blocks", full) { BlocksScreen(it, {}, {}, {}) }
     @Test fun blocksScheduled() = render("blocks-scheduled",

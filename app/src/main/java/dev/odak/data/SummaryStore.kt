@@ -61,7 +61,8 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
                 d.isAfter(today) -> Unit
                 d == today -> out += compute(d, System.currentTimeMillis())
                 // v2 öncesi kayıtlarda uygulama başına saatlik veri yok; Android verisi duruyorsa yeniden hesapla.
-                all.containsKey(d) && (all.getValue(d).version >= VERSION || !d.isAfter(today.minusDays(10))) ->
+                // Boş kayıt, izin yokken hesaplanmış olabilir; o da yeniden denenir.
+                all.containsKey(d) && ((all.getValue(d).version >= VERSION && all.getValue(d).total > 0) || !d.isAfter(today.minusDays(10))) ->
                     out += all.getValue(d)
                 // Android olayları ~10 gün tutar; daha eskisini hesaplamaya çalışmayız.
                 d.isAfter(today.minusDays(10)) -> {
@@ -75,6 +76,12 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
         }
         if (dirty) save(all)
         return out
+    }
+
+    /** Biten günleri kaydeder; Özet açılmasa da Android veriyi silmeden saklanmış olurlar. */
+    fun saveFinishedDays() {
+        val today = LocalDate.now()
+        days(today.minusDays(9), today.minusDays(1))
     }
 
     /** Kayıt altındaki en eski gün (veri ne kadar geriye gidiyor). */

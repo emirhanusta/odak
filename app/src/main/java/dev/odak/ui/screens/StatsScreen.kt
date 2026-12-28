@@ -39,9 +39,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
+import dev.odak.core.Bar
 import dev.odak.core.InsightKind
 import dev.odak.core.Period
 import dev.odak.core.Permissions
+import dev.odak.core.SinceInstall
 import dev.odak.core.Stats
 import dev.odak.core.StatsReport
 import dev.odak.data.OdakState
@@ -58,6 +60,7 @@ import dev.odak.ui.theme.C
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -73,6 +76,16 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
         value = withContext(Dispatchers.IO) {
             if (!Permissions.usageAccess(context)) null
             else Stats.build(period, app.store.current, { a, b -> app.summaries.days(a, b) }, app.catalog)
+        }
+    }
+
+    val since by produceState<SinceInstall?>(null, resume) {
+        value = withContext(Dispatchers.IO) {
+            if (!Permissions.usageAccess(context)) return@withContext null
+            val today = LocalDate.now()
+            val installed = Instant.ofEpochMilli(context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime)
+                .atZone(ZoneId.systemDefault()).toLocalDate()
+            SinceInstall.build(installed, today, app.summaries.days(installed.minusDays(10), today.minusDays(1)))
         }
     }
 
@@ -94,7 +107,7 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
                         Text("Özet için \"Kullanım erişimi\" izni gerekiyor. Ayarlar > İzinler'den verebilirsin.", color = C.Muted)
                     r == null -> Text("Hesaplanıyor…", color = C.Muted)
                     else -> when (section) {
-                        StatsSection.GENERAL -> GeneralSection(r)
+                        StatsSection.GENERAL -> GeneralSection(r, since)
                         StatsSection.APPS -> AppsSection(r, showAll, { showAll = !showAll }, onApp)
                         StatsSection.HOURS -> {
                             HourlyCard(r)
@@ -114,7 +127,7 @@ private enum class StatsSection(val label: String) {
 }
 
 @Composable
-private fun GeneralSection(r: StatsReport) {
+private fun GeneralSection(r: StatsReport, since: SinceInstall?) {
     TotalCard(r)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Tile(Modifier.weight(1f), r.unlocksPerDay.roundToInt().toString(), if (r.period == Period.DAY) "ekran açma" else "ekran açma / gün")
@@ -124,6 +137,11 @@ private fun GeneralSection(r: StatsReport) {
     if (r.period == Period.MONTH && r.dayCount < 10) {
         Text("Not: Android eski kullanım verisini yalnızca birkaç gün saklar. Odak her gün özet kaydettiği için aylık görünüm zamanla dolacak.",
             fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
+    }
+
+    if (since != null) {
+        SectionTitle("Odak'tan beri")
+        SinceInstallCard(since)
     }
 
     SectionTitle("Alışkanlıklar")
@@ -236,21 +254,55 @@ private fun TotalCard(r: StatsReport) {
             }
         }
         val max = r.bars.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
-        Row(Modifier.fillMaxWidth().height(150.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-            r.bars.forEach { b ->
+        Bars(r.bars, 150) { b -> if (b.ms == max && b.ms > 0) C.Amber else if (b.ms > 0) C.Mint else C.Border }
+    }
+}
+
+/** Yüklemeden önceki günlük ortalama ile sonrası; seçili dönemden bağımsızdır. */
+@Composable
+private fun SinceInstallCard(s: SinceInstall) {
+    OdakCard {
+        Text("Günlük ortalama ekran süresi", fontSize = 13.sp, color = C.Muted)
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(Stats.duration(s.beforeMs), fontSize = 18.sp, color = C.Muted, modifier = Modifier.padding(bottom = 2.dp))
+            Text("→", fontSize = 18.sp, color = C.Muted, modifier = Modifier.padding(bottom = 2.dp))
+            Text(Stats.duration(s.afterMs), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.padding(bottom = 4.dp)) { if (s.change != 0) ChangeText(s.change, 14) }
+        }
+        Bars(s.bars, 110) { b -> if (b === s.bars.first()) C.Muted else if (b.ms > s.beforeMs) C.Amber else C.Mint }
+        s.apps.forEach { a ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppIcon(a.pkg, 26.dp)
+                Text(OdakApp.instance.catalog.label(a.pkg), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("${dur(a.beforeMs)} → ${dur(a.afterMs)}", fontSize = 13.sp, color = C.Text2)
+                ChangeText(a.change)
+            }
+        }
+        Text("Önceki ${s.beforeDays} gün ile sonraki ${s.afterDays} gün karşılaştırıldı.", fontSize = 12.sp, color = C.Muted)
+    }
+}
+
+private fun dur(ms: Long) = Stats.duration(ms).ifEmpty { "0 dk" }
+
+@Composable
+private fun Bars(bars: List<Bar>, height: Int, color: (Bar) -> Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val max = bars.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
+        Row(Modifier.fillMaxWidth().height(height.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            bars.forEach { b ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                     Text(if (b.ms > 0) shortDur(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
                     Spacer(Modifier.height(4.dp))
                     Box(
-                        Modifier.width(26.dp).height((118 * b.ms.toFloat() / max).coerceAtLeast(3f).dp)
+                        Modifier.width(26.dp).height(((height - 32) * b.ms.toFloat() / max).coerceAtLeast(3f).dp)
                             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
-                            .background(if (b.ms == max && b.ms > 0) C.Amber else if (b.ms > 0) C.Mint else C.Border),
+                            .background(color(b)),
                     )
                 }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            r.bars.forEach { Text(it.label, fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f),
+            bars.forEach { Text(it.label, fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         }
     }

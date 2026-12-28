@@ -10,6 +10,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import dev.odak.OdakApp
 import dev.odak.R
+import dev.odak.core.Permissions
 import dev.odak.core.Rules
 import dev.odak.core.ShortForm
 import dev.odak.core.UsageReader
@@ -42,7 +43,21 @@ class BlockerAccessibilityService : AccessibilityService() {
             app.actions.completeUnlockIfReady()
             currentPkg?.let { checkApp(it, fromTick = true) }
             DnsVpnService.ensureRunning(this@BlockerAccessibilityService)
+            saveFinishedDays()
             handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private var savedOn: java.time.LocalDate? = null
+
+    /** Günde bir kez, biten günlerin kullanım özetini saklar. */
+    private fun saveFinishedDays() {
+        val today = java.time.LocalDate.now()
+        if (savedOn == today || !Permissions.usageAccess(this)) return
+        savedOn = today
+        kotlin.concurrent.thread(name = "odak-summaries") {
+            // Kayıt engellemeyi asla durdurmasın; Özet açılınca yeniden denenir.
+            runCatching { app.summaries.saveFinishedDays() }
         }
     }
 

@@ -142,6 +142,13 @@ class ScreensTest {
     @Test fun focus() = render("focus", full.copy(focus = dev.odak.data.FocusSession(System.currentTimeMillis() - 600_000,
         System.currentTimeMillis() + 1_500_000))) { FocusScreen(it, {}, {}) }
 
+    /** Yükleme günü verinin ortasına düşünce Genel'de önce/sonra karşılaştırması çıkar. */
+    @Test fun statsSinceInstall() {
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).firstInstallTime =
+            System.currentTimeMillis() - 4 * 86_400_000L
+        render("stats-since", full) { StatsScreen(it) { _, _ -> } }
+        rule.onNodeWithText("Odak'tan beri").assertExists()
+    }
     @Test fun statsApps() = statsSection("stats-apps", "Uygulamalar", "Kategoriler")
     @Test fun statsHours() = statsSection("stats-hours", "Saatler", "Haftalık yoğunluk")
     @Test fun statsInsights() = statsSection("stats-insights", "Analizler", "En yoğun saatin", substring = true)

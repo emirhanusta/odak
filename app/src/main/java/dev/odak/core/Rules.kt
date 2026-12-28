@@ -190,15 +190,10 @@ class Actions(private val store: Store) {
         return true
     }
 
-    fun setShortsAlways(on: Boolean): Boolean {
+    /** Engeller her zaman mı geçerli olsun, yoksa yalnızca odak oturumu ve programlarda mı? */
+    fun setAlwaysOn(on: Boolean): Boolean {
         if (!on && lockedList()) return false
-        store.update { it.copy(shortsAlways = on) }
-        return true
-    }
-
-    fun setSitesAlways(on: Boolean): Boolean {
-        if (!on && lockedList()) return false
-        store.update { it.copy(sitesAlways = on) }
+        store.update { it.copy(appsAlways = on, sitesAlways = on, shortsAlways = on) }
         return true
     }
 
@@ -254,12 +249,6 @@ class Actions(private val store: Store) {
         if (loosens && lockedRules()) return false
         val limit = dev.odak.data.AppLimit(pkg, minutes, opens, perHour)
         store.update { st -> st.copy(limits = if (limit.isEmpty) st.limits - pkg else st.limits + (pkg to limit)) }
-        return true
-    }
-
-    fun setAppsAlways(on: Boolean): Boolean {
-        if (!on && lockedList()) return false
-        store.update { it.copy(appsAlways = on) }
         return true
     }
 

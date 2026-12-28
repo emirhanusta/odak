@@ -4,7 +4,7 @@ Kişisel kullanım için uygulama ve site engelleyici (Android 13+). Kotlin + Je
 
 ## Ne yapar
 
-- **Uygulama engeli:** Odak oturumu ya da program saatlerinde engel listesindeki uygulamalar açılınca ana ekrana atar ve engelleme ekranını gösterir (erişilebilirlik servisi).
+- **Uygulama engeli:** Engellenen uygulama açılınca engelleme ekranı gösterilir (erişilebilirlik servisi). Engeller her zaman ya da yalnızca program ve odak oturumu sırasında geçerli olur; tek seçim uygulama, site ve akışların hepsine uygulanır.
 - **Günlük limitler:** Uygulama başına günlük süre veya açılış limiti; dolunca gün sonuna kadar engel.
 - **Site engeli:** Yerel VPN ile DNS filtresi (trafik telefondan çıkmaz) ve tarayıcı adres çubuğunda anahtar kelime kontrolü (Chrome, Brave, Edge, Firefox, Samsung Internet, Opera, DuckDuckGo).
 - **Sıkı mod:** Oturum ya da program sürerken oturumu bitirme, listeden çıkarma, programı gevşetme, Odak'ın ayar ve kaldırma ekranları, saat ayarı kilitlenir. Acil çıkış: kapalı, 10 dk bekleme ya da uzun metin yazma.

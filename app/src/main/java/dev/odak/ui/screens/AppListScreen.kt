@@ -1,0 +1,103 @@
+package dev.odak.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.odak.OdakApp
+import dev.odak.core.AppInfo
+import dev.odak.core.Permissions
+import dev.odak.core.Stats
+import dev.odak.data.OdakState
+import dev.odak.ui.AppIcon
+import dev.odak.ui.ListRow
+import dev.odak.ui.OdakSwitch
+import dev.odak.ui.SubHeader
+import dev.odak.ui.lockedToast
+import dev.odak.ui.theme.C
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+/** Bütün uygulamalar: anahtar engeller, satıra dokunmak limit panelini açar. */
+@Composable
+fun AppListScreen(state: OdakState, onBack: () -> Unit) {
+    val app = OdakApp.instance
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    var ruleFor by rememberSaveable { mutableStateOf<String?>(null) }
+    // Sıralama açılışta belirlenir; anahtara basınca satırlar yer değiştirmesin.
+    val apps by produceState<List<Pair<AppInfo, Long>>?>(null) {
+        value = withContext(Dispatchers.IO) {
+            val today = LocalDate.now()
+            val used = if (!Permissions.usageAccess(context)) emptyMap()
+            else app.summaries.days(today, today).firstOrNull()?.apps?.mapValues { it.value.ms } ?: emptyMap()
+            app.catalog.launcherApps().map { it to (used[it.pkg] ?: 0L) }.sortedByDescending { it.second }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SubHeader("Uygulama seç", onBack)
+        SearchField(query, "Ara") { query = it }
+        Text("Anahtar uygulamayı engeller. Süre ya da açılış limiti için ada dokun.", fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
+        val list = apps
+        if (list == null) {
+            Text("Uygulamalar yükleniyor…", color = C.Muted)
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(C.Surface)) {
+            items(list.filter { query.isBlank() || it.first.label.contains(query, ignoreCase = true) }, key = { it.first.pkg }) { (a, ms) ->
+                val limit = state.limits[a.pkg]
+                ListRow(
+                    title = a.label,
+                    text = limit?.summary() ?: if (ms >= 60_000) "Bugün ${Stats.duration(ms)}" else null,
+                    textColor = if (limit != null) C.Amber else C.Muted,
+                    leading = { AppIcon(a.pkg) },
+                    onClick = { ruleFor = a.pkg },
+                    trailing = {
+                        OdakSwitch(a.pkg in state.blockedApps, { on ->
+                            if (!app.actions.setBlockedApp(a.pkg, on)) context.lockedToast("engeli kaldırmak")
+                        })
+                    },
+                )
+            }
+        }
+    }
+    ruleFor?.let { AppRuleSheet(it, state) { ruleFor = null } }
+}
+
+@Composable
+fun SearchField(value: String, hint: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value, onChange, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        placeholder = { Text(hint, color = C.Muted) },
+        leadingIcon = { Icon(Icons.Outlined.Search, null, tint = C.Muted) },
+        shape = RoundedCornerShape(14.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = C.Mint, unfocusedBorderColor = C.Surface,
+            focusedContainerColor = C.Surface, unfocusedContainerColor = C.Surface,
+        ),
+    )
+}

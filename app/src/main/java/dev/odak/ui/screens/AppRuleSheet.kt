@@ -1,0 +1,139 @@
+package dev.odak.ui.screens
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.odak.OdakApp
+import dev.odak.data.AppLimit
+import dev.odak.data.OdakState
+import dev.odak.ui.AppIcon
+import dev.odak.ui.OdakSwitch
+import dev.odak.ui.Pill
+import dev.odak.ui.PrimaryButton
+import dev.odak.ui.lockedToast
+import dev.odak.ui.theme.C
+
+/** Bir uygulamanın bütün kuralları tek yerde: tamamen engelle ya da limit koy. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppRuleSheet(pkg: String, state: OdakState, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = C.Surface,
+    ) {
+        AppRuleEditor(pkg, state, onDismiss)
+    }
+}
+
+@Composable
+internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
+    val app = OdakApp.instance
+    val context = LocalContext.current
+    val old = state.limits[pkg] ?: AppLimit(pkg)
+    val wasBlocked = pkg in state.blockedApps
+    var blocked by remember(pkg) { mutableStateOf(wasBlocked) }
+    var minutes by remember(pkg) { mutableIntStateOf(old.minutes) }
+    var opens by remember(pkg) { mutableIntStateOf(old.opens) }
+    var perHour by remember(pkg) { mutableIntStateOf(old.opensPerHour) }
+
+    fun save() {
+        val limit = AppLimit(pkg, minutes, opens, perHour)
+        if (limit != old && !app.actions.saveLimit(pkg, minutes, opens, perHour)) {
+            context.lockedToast("limiti gevşetmek")
+            return
+        }
+        if (blocked != wasBlocked && !app.actions.setBlockedApp(pkg, blocked)) {
+            context.lockedToast("engeli kaldırmak")
+            return
+        }
+        onDone()
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppIcon(pkg, 44.dp)
+            Text(remember(pkg) { app.catalog.label(pkg) }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Tamamen engelle", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (state.appsAlways) "Uygulama hiç açılmaz" else "Odak oturumunda ve programlarda açılmaz", fontSize = 13.sp, color = C.Muted)
+            }
+            OdakSwitch(blocked, { blocked = it })
+        }
+        // Her zaman engelli bir uygulamada limitin etkisi olmaz; kafa karıştırmasın.
+        if (!(blocked && state.appsAlways)) {
+            LimitPicker("Günlük süre", "dk", listOf(10, 15, 20, 30, 45, 60, 90, 120), minutes) { minutes = it }
+            LimitPicker("Günde kaç kez açılsın", "kez", listOf(3, 5, 10, 15, 20, 30), opens) { opens = it }
+            LimitPicker("Saatte kaç kez açılsın", "kez", listOf(1, 2, 3, 5, 10), perHour) { perHour = it }
+        }
+        PrimaryButton("Kaydet", onClick = ::save)
+    }
+}
+
+@Composable
+private fun LimitPicker(title: String, unit: String, presets: List<Int>, value: Int, onChange: (Int) -> Unit) {
+    var custom by remember { mutableStateOf(false) }
+    // Elle girilmiş bir değer de seçenekler arasında görünsün.
+    val options = if (value > 0 && value !in presets) (presets + value).sorted() else presets
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Limitsiz", selected = value == 0, onClick = { onChange(0) })
+            options.forEach { o -> Pill("$o $unit", selected = value == o, onClick = { onChange(o) }) }
+            Pill("Diğer…", onClick = { custom = true })
+        }
+    }
+    if (custom) {
+        var text by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { custom = false },
+            containerColor = C.Surface,
+            title = { Text(title) },
+            text = {
+                OutlinedTextField(
+                    text, { v -> text = v.filter { it.isDigit() }.take(4) }, singleLine = true, suffix = { Text(unit) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Mint, unfocusedBorderColor = C.Border),
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = (text.toIntOrNull() ?: 0) > 0, onClick = { onChange(text.toInt()); custom = false }) {
+                    Text("Tamam", color = C.Mint)
+                }
+            },
+            dismissButton = { TextButton(onClick = { custom = false }) { Text("Vazgeç", color = C.Muted) } },
+        )
+    }
+}

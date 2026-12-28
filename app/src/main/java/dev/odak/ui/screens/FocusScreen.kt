@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,7 +40,6 @@ import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
 import dev.odak.core.Rules
 import dev.odak.data.OdakState
-import dev.odak.ui.OdakCard
 import dev.odak.ui.PrimaryButton
 import dev.odak.ui.SecondaryButton
 import dev.odak.ui.lockedToast
@@ -102,8 +100,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
         val endClock = Instant.ofEpochMilli(f.endAt).atZone(ZoneId.systemDefault()).toLocalTime()
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Odak oturumu", fontSize = 14.sp, color = C.Muted)
-            Text("Derin çalışma", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("Odak oturumu", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -129,16 +126,6 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
             Stat(Modifier.weight(1f), "${state.blockedApps.size}", "uygulama")
             Stat(Modifier.weight(1f), "${state.blockedSites.size + state.keywords.size}", "site/kelime")
             Stat(Modifier.weight(1f), "$attemptsToday", "bugünkü deneme", amber = true)
-        }
-
-        if (state.strict.enabled) {
-            OdakCard(padding = 14.dp, radius = 16.dp) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Outlined.Info, null, tint = C.Muted, modifier = Modifier.size(20.dp))
-                    Text("Sıkı mod açıkken oturum durdurulamaz; Odak'ın ayarları ve kaldırma ekranı da kilitlidir.",
-                        fontSize = 13.sp, color = C.Muted, lineHeight = 19.sp)
-                }
-            }
         }
 
         SecondaryButton(

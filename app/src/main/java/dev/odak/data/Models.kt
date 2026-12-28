@@ -20,6 +20,13 @@ data class AppLimit(
     val opensPerHour: Int = 0,
 ) {
     val isEmpty: Boolean get() = minutes <= 0 && opens <= 0 && opensPerHour <= 0
+
+    /** Ekranda gösterilen kısa özet, ör. "Günde 30 dk · saatte 3 açılış". */
+    fun summary(): String = listOfNotNull(
+        minutes.takeIf { it > 0 }?.let { "günde $it dk" },
+        opens.takeIf { it > 0 }?.let { "günde $it açılış" },
+        opensPerHour.takeIf { it > 0 }?.let { "saatte $it açılış" },
+    ).joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
 enum class EscapeMode { NONE, WAIT, TYPE }
@@ -80,7 +87,13 @@ data class OdakState(
     /** gün (yyyy-MM-dd) -> pkg (veya site:alanadı) -> engellenen deneme sayısı */
     val attempts: Map<String, Map<String, Int>> = emptyMap(),
     val onboardingDone: Boolean = false,
-)
+) {
+    /** Bütün engeller günün her saati mi geçerli? */
+    val alwaysOn: Boolean get() = appsAlways && sitesAlways && shortsAlways
+
+    /** Bütün engeller yalnızca odak oturumu ve programlarda mı geçerli? */
+    val scheduledOnly: Boolean get() = !appsAlways && !sitesAlways && !shortsAlways
+}
 
 enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_HOURLY }
 

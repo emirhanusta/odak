@@ -7,30 +7,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.NightsStay
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,25 +40,31 @@ import dev.odak.OdakApp
 import dev.odak.core.Permissions
 import dev.odak.core.Rules
 import dev.odak.core.Stats
+import dev.odak.data.AppLimit
+import dev.odak.data.DaySummary
 import dev.odak.data.OdakState
-import dev.odak.ui.Badge
+import dev.odak.ui.AppIcon
+import dev.odak.ui.ListCard
+import dev.odak.ui.ListRow
 import dev.odak.ui.OdakCard
-import dev.odak.ui.OdakSwitch
-import dev.odak.ui.Pill
 import dev.odak.ui.PrimaryButton
+import dev.odak.ui.ProgressLine
 import dev.odak.ui.SectionTitle
-import dev.odak.ui.lockedToast
 import dev.odak.ui.theme.C
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-private data class TodayUsage(val total: Long, val change: Int?, val top: List<Pair<String, Long>>)
+private data class TodayUsage(val day: DaySummary, val change: Int?)
 
+/** Ana sayfa: engeller açık mı, bugün ne kadar kullandım, odaklanmaya başla. */
 @Composable
 fun TodayScreen(
     state: OdakState,
@@ -70,11 +73,12 @@ fun TodayScreen(
     onStrict: () -> Unit,
     onSetup: () -> Unit,
     onStats: () -> Unit,
-    onSchedules: () -> Unit,
+    onBlocks: () -> Unit,
 ) {
     val app = OdakApp.instance
     val context = LocalContext.current
-    var minutes by remember { mutableIntStateOf(45) }
+    var minutes by rememberSaveable { mutableIntStateOf(45) }
+    var ruleFor by rememberSaveable { mutableStateOf<String?>(null) }
     val now by produceState(System.currentTimeMillis()) {
         while (true) { delay(1000); value = System.currentTimeMillis() }
     }
@@ -84,176 +88,183 @@ fun TodayScreen(
             val today = LocalDate.now()
             val days = app.summaries.days(today.minusDays(1), today)
             val t = days.lastOrNull() ?: return@withContext null
-            val y = days.firstOrNull { it.date != today }
-            val h = LocalTime.now().hour
-            val yUntilNow = y?.hourly?.take(h + 1)?.sum() ?: 0L
-            val change = if (yUntilNow > 0) (((t.total - yUntilNow).toDouble() / yUntilNow) * 100).toInt() else null
-            TodayUsage(t.total, change, t.apps.entries.sortedByDescending { it.value.ms }.take(3).map { it.key to it.value.ms })
+            val yesterday = days.firstOrNull { it.date != today }?.hourly?.take(LocalTime.now().hour + 1)?.sum() ?: 0L
+            TodayUsage(t, if (yesterday > 0) (((t.total - yesterday).toDouble() / yesterday) * 100).toInt() else null)
         }
     }
-    val focusActive = Rules.focusActive(state, now)
-    val strictLocked = Rules.strictLocked(state, now)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("tr"))),
-                    fontSize = 13.sp, color = C.Muted)
+                Text(LocalDate.now().format(DateTimeFormatter.ofPattern("d MMMM EEEE", Locale("tr"))), fontSize = 13.sp, color = C.Muted)
                 Text("Bugün", style = MaterialTheme.typography.headlineMedium)
             }
-            IconButton(onClick = onStrict, modifier = Modifier.size(44.dp).clip(CircleShape).background(C.Surface)) {
-                Icon(Icons.Outlined.Lock, contentDescription = "Sıkı mod", tint = if (state.strict.enabled) C.Mint else C.Text)
+            if (state.strict.enabled) Row(
+                Modifier.clip(RoundedCornerShape(12.dp)).background(C.MintDark).clickable(onClick = onStrict).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Outlined.Lock, null, tint = C.Mint, modifier = Modifier.size(14.dp))
+                Text("Sıkı mod", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = C.Mint)
             }
         }
 
-        if (needsSetup) {
-            OdakCard(color = C.AmberDark, onClick = onSetup, padding = 14.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = C.Amber)
-                    Text("Engelleme için gereken izinler eksik. Tamamlamak için dokun.", fontSize = 14.sp, color = C.Text)
-                }
+        if (needsSetup) OdakCard(color = C.AmberDark, onClick = onSetup, padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = C.Amber)
+                Text("Engeller için gereken izinler eksik. Tamamlamak için dokun.", fontSize = 14.sp, color = C.Text)
             }
         }
 
-        if (focusActive) {
-            val f = state.focus!!
-            val left = (f.endAt - now).coerceAtLeast(0)
-            OdakCard(onClick = onFocus, color = C.MintDark) {
-                Text("Odak oturumu sürüyor", fontSize = 13.sp, color = C.Mint)
-                Text("%02d:%02d kaldı".format(left / 60_000, (left / 1000) % 60), fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                Text("${state.blockedApps.size} uygulama · ${state.blockedSites.size} site engelli · ayrıntılar için dokun",
-                    fontSize = 12.sp, color = C.Text2)
-            }
-        } else {
-            OdakCard {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Odak oturumu", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    Text("${state.blockedApps.size} uygulama · ${state.blockedSites.size} site", fontSize = 12.sp, color = C.Muted)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(25, 45, 60, 90).forEach { m ->
-                        Box(Modifier.weight(1f)) { DurationChip("$m dk", minutes == m) { minutes = m } }
+        val (title, text) = protection(state, now)
+        ListCard {
+            ListRow(
+                title, text, onClick = onBlocks,
+                leading = {
+                    val on = title != NO_BLOCKS && title != WAITING
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (on) C.MintDark else C.Surface2),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Shield, null, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(22.dp))
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable(onClick = onStrict)) {
-                        Text("Sıkı mod", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("Süre dolmadan kapatılamaz · Ayarla ›", fontSize = 12.sp, color = C.Mint)
-                    }
-                    OdakSwitch(state.strict.enabled, { on ->
-                        if (!app.actions.setStrictEnabled(on)) context.lockedToast("sıkı modu kapatmak")
-                    })
-                }
-                PrimaryButton("$minutes dakika odaklan", onClick = {
-                    app.actions.startFocus(minutes)
-                    onFocus()
-                })
-                if (state.blockedApps.isEmpty() && state.blockedSites.isEmpty()) {
-                    Text("Henüz engelli uygulama veya site yok. Önce Engeller sekmesinden seç.", fontSize = 12.sp, color = C.Amber)
-                }
-            }
+                },
+            )
         }
 
-        OdakCard(onClick = onStats) {
-            Row {
-                Text("Bugünkü ekran süresi", fontSize = 13.sp, color = C.Muted, modifier = Modifier.weight(1f))
-                Text("Özete git ›", fontSize = 12.sp, color = C.Mint)
-            }
-            val u = usage
-            if (u == null) {
-                Text(if (Permissions.usageAccess(context)) "Hesaplanıyor…" else "Kullanım erişimi izni gerekli",
-                    fontSize = 14.sp, color = C.Muted)
-            } else {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(Stats.duration(u.total).ifEmpty { "0 dk" }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                    u.change?.let {
-                        Text(if (it <= 0) "dünden %${-it} az" else "dünden %$it fazla", fontSize = 13.sp,
-                            color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
-                    }
-                }
-                if (u.total > 0) {
-                    Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        u.top.forEachIndexed { i, (_, ms) ->
-                            Box(Modifier.weight(ms.toFloat().coerceAtLeast(1f)).fillMaxHeight().background(C.Palette[i]))
-                        }
-                        val rest = u.total - u.top.sumOf { it.second }
-                        if (rest > 0) Box(Modifier.weight(rest.toFloat()).fillMaxHeight().background(C.Border))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        u.top.forEachIndexed { i, (pkg, ms) ->
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(C.Palette[i]))
-                                Text("${app.catalog.label(pkg).take(12)} ${Stats.duration(ms)}", fontSize = 12.sp, color = C.Muted, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        FocusCard(state, now, minutes, { minutes = it }, onFocus)
+        UsageCard(usage, onStats)
 
-        SectionTitle("Kurallar") {
-            Text("Tümü", fontSize = 13.sp, color = C.Mint, modifier = Modifier.clickable(onClick = onSchedules))
+        // Limitli uygulamalarda ne kadar kaldığı.
+        val limits = state.limits.values.filter { it.minutes > 0 || it.opens > 0 }
+        val day = usage?.day
+        if (limits.isNotEmpty() && day != null) {
+            SectionTitle("Limitler")
+            OdakCard(padding = 16.dp, radius = 18.dp) {
+                limits.forEach { l -> LimitProgress(l, day) { ruleFor = l.pkg } }
+            }
         }
-        val active = Rules.activeSchedules(state, now)
-        val upcoming = state.schedules.filter { it.enabled && active.none { a -> a.first.id == it.id } }
-            .mapNotNull { sc -> Rules.scheduleNextStart(sc, now)?.let { sc to it } }
-            .sortedBy { it.second }.take(3)
-        if (active.isEmpty() && upcoming.isEmpty()) {
-            Text("Henüz program yok. Programlar sekmesinden iş, uyku gibi saatler ekleyebilirsin.", fontSize = 13.sp, color = C.Muted)
-        }
-        active.forEach { (sc, until) ->
-            RuleRow(sc.name, "${clockOf(until)}'e kadar · ${state.blockedApps.size} uygulama", true)
-        }
-        upcoming.forEach { (sc, start) ->
-            RuleRow(sc.name, "${Stats.clock(sc.startMin)} – ${Stats.clock(sc.endMin)}", false, startLabel = dayAndClock(start))
-        }
-        if (strictLocked) Text("Sıkı mod şu an kilitleri uyguluyor.", fontSize = 12.sp, color = C.Muted)
         Spacer(Modifier.height(8.dp))
+    }
+    ruleFor?.let { AppRuleSheet(it, state) { ruleFor = null } }
+}
+
+private const val NO_BLOCKS = "Henüz engel yok"
+private const val WAITING = "Engeller beklemede"
+
+/** Koruma durumunun başlığı ve açıklaması. */
+private fun protection(state: OdakState, now: Long): Pair<String, String> {
+    val sites = state.blockedSites.size + state.keywords.size
+    val counts = listOfNotNull(
+        state.blockedApps.size.takeIf { it > 0 }?.let { "$it uygulama" },
+        sites.takeIf { it > 0 }?.let { "$it site" },
+        state.shortsBlocked.size.takeIf { it > 0 }?.let { "$it akış" },
+    ).joinToString(" · ")
+    if (counts.isEmpty()) return NO_BLOCKS to "Uygulama ya da site seçmek için dokun"
+    val active = Rules.activeSchedules(state, now).maxByOrNull { it.second }
+    val anyAlways = (state.appsAlways && state.blockedApps.isNotEmpty()) || (state.sitesAlways && sites > 0) ||
+        (state.shortsAlways && state.shortsBlocked.isNotEmpty())
+    return when {
+        Rules.focusActive(state, now) || anyAlways -> "Engeller açık" to counts
+        active != null -> "Engeller açık" to "${active.first.name}, ${dayAndClock(active.second)} saatine kadar"
+        else -> {
+            val next = state.schedules.filter { it.enabled }.mapNotNull { sc -> Rules.scheduleNextStart(sc, now)?.let { sc to it } }.minByOrNull { it.second }
+            WAITING to (next?.let { "Sıradaki: ${it.first.name}, ${dayAndClock(it.second)}" } ?: "Odak oturumu başlatınca devreye girer")
+        }
     }
 }
 
 @Composable
-private fun DurationChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun FocusCard(state: OdakState, now: Long, minutes: Int, onMinutes: (Int) -> Unit, onFocus: () -> Unit) {
+    val f = state.focus
+    if (f != null && Rules.focusActive(state, now)) {
+        val left = (f.endAt - now).coerceAtLeast(0)
+        OdakCard(onClick = onFocus, color = C.MintDark) {
+            Text("Odak oturumu sürüyor", fontSize = 13.sp, color = C.Mint)
+            Text("%02d:%02d kaldı".format(left / 60_000, (left / 1000) % 60), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        }
+        return
+    }
+    OdakCard {
+        Text("Odaklan", style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(25, 45, 60, 90).forEach { m -> DurationChip(Modifier.weight(1f), "$m dk", minutes == m) { onMinutes(m) } }
+        }
+        PrimaryButton("Başlat", onClick = {
+            OdakApp.instance.actions.startFocus(minutes)
+            onFocus()
+        })
+    }
+}
+
+@Composable
+private fun UsageCard(usage: TodayUsage?, onStats: () -> Unit) {
+    val app = OdakApp.instance
+    OdakCard(onClick = onStats) {
+        Row {
+            Text("Ekran süresi", fontSize = 13.sp, color = C.Muted, modifier = Modifier.weight(1f))
+            Text("›", fontSize = 18.sp, color = C.Muted)
+        }
+        if (usage == null) {
+            Text(if (Permissions.usageAccess(LocalContext.current)) "Hesaplanıyor…" else "Kullanım erişimi izni gerekli", fontSize = 14.sp, color = C.Muted)
+            return@OdakCard
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(Stats.duration(usage.day.total).ifEmpty { "0 dk" }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            usage.change?.let {
+                Text(if (it <= 0) "dünden %${-it} az" else "dünden %$it fazla", fontSize = 13.sp,
+                    color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
+            }
+        }
+        usage.day.apps.entries.filter { it.value.ms >= 60_000 }.sortedByDescending { it.value.ms }.take(3).forEach { (pkg, d) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppIcon(pkg, 24.dp)
+                Text(app.catalog.label(pkg), fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(Stats.duration(d.ms), fontSize = 14.sp, color = C.Text2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LimitProgress(l: AppLimit, day: DaySummary, onClick: () -> Unit) {
+    val used = day.apps[l.pkg]
+    val min = ((used?.ms ?: 0L) / 60_000).toInt()
+    val opens = used?.opens ?: 0
+    // İki limit de varsa dolmaya daha yakın olan gösterilir.
+    val time = if (l.minutes > 0) min.toFloat() / l.minutes else -1f
+    val count = if (l.opens > 0) opens.toFloat() / l.opens else -1f
+    val f = maxOf(time, count)
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppIcon(l.pkg, 32.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row {
+                Text(OdakApp.instance.catalog.label(l.pkg), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(if (time >= count) "$min / ${l.minutes} dk" else "$opens / ${l.opens} açılış", fontSize = 13.sp,
+                    color = if (f >= 0.8f) C.Amber else C.Muted)
+            }
+            ProgressLine(f, if (f >= 0.8f) C.Amber else C.Mint)
+        }
+    }
+}
+
+@Composable
+private fun DurationChip(modifier: Modifier, label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (selected) C.MintDark else C.Surface2)
-            .clickable(onClick = onClick),
+        modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (selected) C.MintDark else C.Surface2).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (selected) C.Mint else C.Text)
     }
 }
 
-@Composable
-private fun RuleRow(name: String, meta: String, active: Boolean, startLabel: String? = null) {
-    OdakCard(padding = 14.dp, radius = 16.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val night = name.contains("uyku", true) || name.contains("gece", true)
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (night) C.LilacDark else C.MintDark),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(if (night) Icons.Outlined.NightsStay else Icons.Outlined.WorkOutline, null,
-                    tint = if (night) C.Lilac else C.Mint, modifier = Modifier.size(20.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                Text(meta, fontSize = 12.sp, color = C.Muted)
-            }
-            if (active) Badge("AKTİF") else startLabel?.let { Text(it, fontSize = 12.sp, color = C.Muted) }
-        }
-    }
-}
-
-private fun clockOf(t: Long): String =
-    java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
-
 private fun dayAndClock(t: Long): String {
-    val z = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault())
-    val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), z.toLocalDate())
+    val z = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault())
     val c = "%02d:%02d".format(z.hour, z.minute)
-    return when (days) { 0L -> c; 1L -> "yarın $c"; else -> "${Stats.DAY_SHORT[z.dayOfWeek.value - 1]} $c" }
+    return when (ChronoUnit.DAYS.between(LocalDate.now(), z.toLocalDate())) {
+        0L -> c
+        1L -> "yarın $c"
+        else -> "${Stats.DAY_SHORT[z.dayOfWeek.value - 1]} $c"
+    }
 }

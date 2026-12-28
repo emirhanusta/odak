@@ -10,11 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,10 +20,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -49,54 +44,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
-import dev.odak.core.AppInfo
-import dev.odak.core.Permissions
 import dev.odak.core.Rules
 import dev.odak.core.Stats
 import dev.odak.data.OdakState
 import dev.odak.data.Schedule
-import dev.odak.ui.AppIcon
 import dev.odak.ui.OdakCard
 import dev.odak.ui.OdakSwitch
-import dev.odak.ui.ProgressLine
 import dev.odak.ui.SecondaryButton
-import dev.odak.ui.SectionTitle
+import dev.odak.ui.SubHeader
 import dev.odak.ui.lockedToast
 import dev.odak.ui.theme.C
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 @Composable
-fun SchedulesScreen(state: OdakState) {
+fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Schedule?>(null) }
-    var pickLimitApp by remember { mutableStateOf(false) }
-    var limitFor by remember { mutableStateOf<Pair<String, String>?>(null) }
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
-    val usage by produceState<Pair<Map<String, Long>, Map<String, Int>>>(emptyMap<String, Long>() to emptyMap(), now) {
-        value = withContext(Dispatchers.IO) {
-            if (!Permissions.usageAccess(context)) emptyMap<String, Long>() to emptyMap()
-            else app.summaries.days(LocalDate.now(), LocalDate.now()).firstOrNull()?.let { d ->
-                d.apps.mapValues { it.value.ms } to d.apps.mapValues { it.value.opens }
-            } ?: (emptyMap<String, Long>() to emptyMap())
-        }
-    }
-
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Programlar", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        SubHeader("Programlar", onBack) {
             IconButton(
                 onClick = { editing = Schedule(name = "", startMin = 9 * 60, endMin = 18 * 60, days = 0b0011111) },
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(C.Mint),
             ) { Icon(Icons.Outlined.Add, contentDescription = "Yeni program", tint = C.Bg) }
         }
-        Text("Program açıkken Engeller listesindeki tüm uygulamalar ve siteler engellenir.", fontSize = 12.sp, color = C.Muted)
+        Text("Engellediklerin bu saatlerde kapanır.", fontSize = 13.sp, color = C.Muted)
 
         if (state.schedules.isEmpty()) {
             OdakCard {
@@ -118,7 +94,7 @@ fun SchedulesScreen(state: OdakState) {
                             Text(sc.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             if (active) dev.odak.ui.Badge("AKTİF")
                         }
-                        Text("${Stats.clock(sc.startMin)} – ${Stats.clock(sc.endMin)} · ${state.blockedApps.size} uygulama, ${state.blockedSites.size} site",
+                        Text("${Stats.clock(sc.startMin)} – ${Stats.clock(sc.endMin)}",
                             fontSize = 13.sp, color = C.Muted)
                     }
                     OdakSwitch(sc.enabled, { on -> if (!app.actions.setScheduleEnabled(sc.id, on)) context.lockedToast("programı kapatmak") })
@@ -127,45 +103,10 @@ fun SchedulesScreen(state: OdakState) {
             }
         }
 
-        SectionTitle("Günlük limitler") {
-            Text("+ Ekle", fontSize = 13.sp, color = C.Mint, modifier = Modifier.clickable { pickLimitApp = true })
-        }
-        Text("Her gün 00:00'da sıfırlanır. Limit dolunca uygulama gün sonuna kadar engellenir.", fontSize = 12.sp, color = C.Muted)
-        if (state.limits.isNotEmpty()) {
-            OdakCard(padding = 16.dp, radius = 18.dp) {
-                state.limits.values.forEachIndexed { i, l ->
-                    if (i > 0) HorizontalDivider(color = C.Line)
-                    val label = app.catalog.label(l.pkg)
-                    Column(Modifier.fillMaxWidth().clickable { limitFor = l.pkg to label }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (l.minutes > 0) {
-                            val used = (usage.first[l.pkg] ?: 0L) / 60_000
-                            val f = used.toFloat() / l.minutes
-                            Row {
-                                Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                                Text("$used / ${l.minutes} dk", fontSize = 14.sp, color = if (f >= 0.8f) C.Amber else C.Muted)
-                            }
-                            ProgressLine(f, if (f >= 0.8f) C.Amber else C.Mint)
-                        }
-                        if (l.opens > 0) {
-                            val used = usage.second[l.pkg] ?: 0
-                            val f = used.toFloat() / l.opens
-                            Row {
-                                Text(if (l.minutes > 0) "$label · açılış" else "$label · açılış limiti", fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                                Text("$used / ${l.opens} açılış", fontSize = 14.sp, color = if (f >= 0.8f) C.Amber else C.Muted)
-                            }
-                            ProgressLine(f, if (f >= 0.8f) C.Amber else C.Mint)
-                        }
-                    }
-                }
-            }
-        }
         Spacer(Modifier.height(8.dp))
     }
 
     editing?.let { sc -> ScheduleEditor(sc, isNew = state.schedules.none { it.id == sc.id }) { editing = null } }
-    if (pickLimitApp) AppPicker(onDismiss = { pickLimitApp = false }) { a -> pickLimitApp = false; limitFor = a.pkg to a.label }
-    limitFor?.let { (pkg, label) -> LimitDialog(pkg, label, state) { limitFor = null } }
 }
 
 @Composable
@@ -258,31 +199,4 @@ private fun TimeBox(label: String, min: Int, modifier: Modifier, onClick: () -> 
         Text(label, fontSize = 12.sp, color = C.Muted)
         Text(Stats.clock(min), fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
-}
-
-@Composable
-internal fun AppPicker(onDismiss: () -> Unit, onPick: (AppInfo) -> Unit) {
-    val app = OdakApp.instance
-    var q by remember { mutableStateOf("") }
-    val apps by produceState<List<AppInfo>>(emptyList()) { value = withContext(Dispatchers.IO) { app.catalog.launcherApps() } }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = C.Surface,
-        title = { Text("Uygulama seç") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchField(q, "Ara") { q = it }
-                LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                    items(apps.filter { q.isBlank() || it.label.contains(q, true) }, key = { it.pkg }) { a ->
-                        Row(Modifier.fillMaxWidth().clickable { onPick(a) }.padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            AppIcon(a.pkg, 32.dp)
-                            Text(a.label, fontSize = 15.sp)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat", color = C.Muted) } },
-    )
 }

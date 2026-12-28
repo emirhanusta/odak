@@ -45,12 +45,12 @@ import dev.odak.core.Stats
 import dev.odak.data.OdakState
 import dev.odak.ui.AppIcon
 import dev.odak.ui.ChangeText
+import dev.odak.ui.ListCard
+import dev.odak.ui.ListRow
 import dev.odak.ui.OdakCard
 import dev.odak.ui.roundCount
-import dev.odak.ui.OdakSwitch
 import dev.odak.ui.SectionTitle
 import dev.odak.ui.Segmented
-import dev.odak.ui.lockedToast
 import dev.odak.ui.rememberResumeTick
 import dev.odak.ui.theme.C
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +82,15 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
                 Text(report?.label ?: app.catalog.label(pkg), fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(report?.category ?: "", fontSize = 13.sp, color = C.Muted)
             }
+        }
+        ListCard {
+            val blocked = pkg in state.blockedApps
+            val limit = state.limits[pkg]
+            ListRow(
+                when { blocked -> "Engelli"; limit != null -> limit.summary(); else -> "Kural yok" },
+                if (blocked || limit != null) "Değiştirmek için dokun" else "Engellemek ya da limit koymak için dokun",
+                onClick = { showLimit = true },
+            )
         }
         Segmented(Period.entries.map { it.label }, period.ordinal) { period = Period.entries[it] }
 
@@ -197,32 +206,9 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
             }
         }
 
-        SectionTitle("Kurallar")
-        OdakCard(padding = 16.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Engel listesinde", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text("Odak oturumu ve programlarda engellenir.", fontSize = 12.sp, color = C.Muted)
-                }
-                OdakSwitch(pkg in state.blockedApps, { on ->
-                    if (!app.actions.setBlockedApp(pkg, on)) context.lockedToast("listeden çıkarmak")
-                })
-            }
-            val limit = state.limits[pkg]
-            Row(Modifier.fillMaxWidth().clickable { showLimit = true }, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Günlük limit", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text(limit?.let {
-                        listOfNotNull(it.minutes.takeIf { m -> m > 0 }?.let { m -> "$m dk" }, it.opens.takeIf { o -> o > 0 }?.let { o -> "$o açılış" }, it.opensPerHour.takeIf { o -> o > 0 }?.let { o -> "saatte $o açılış" })
-                            .joinToString(" · ") + " / gün"
-                    } ?: "Yok · eklemek için dokun", fontSize = 12.sp, color = if (limit != null) C.Mint else C.Muted)
-                }
-                Text("›", fontSize = 20.sp, color = C.Muted)
-            }
-        }
         Spacer(Modifier.height(8.dp))
     }
-    if (showLimit) LimitDialog(pkg, report?.label ?: app.catalog.label(pkg), state) { showLimit = false }
+    if (showLimit) AppRuleSheet(pkg, state) { showLimit = false }
 }
 
 @Composable

@@ -16,7 +16,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -147,7 +153,9 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = C.Mint, contentColor = C.Bg,
             disabledContainerColor = C.Surface2, disabledContentColor = C.Muted),
-    ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, textAlign = TextAlign.Center) }
+    ) {
+        Text(text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, textAlign = TextAlign.Center, color = if (enabled) C.Bg else C.Muted)
+    }
 }
 
 @Composable
@@ -215,3 +223,53 @@ fun roundCount(v: Double): String = when {
     v < 0.5 -> "<1"
     else -> kotlin.math.round(v).toLong().toString()
 }
+
+/** Alt sayfaların başlığı: geri düğmesi ve ad. */
+@Composable
+fun SubHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        IconButton(onClick = onBack, modifier = Modifier.size(44.dp).clip(CircleShape).background(C.Surface)) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri", tint = C.Text)
+        }
+        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        trailing()
+    }
+}
+
+/** İçindeki satırları tek kartta toplar. */
+@Composable
+fun ListCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface), content = content)
+}
+
+@Composable
+fun RowDivider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = C.Line)
+
+/** Liste satırı: solda isteğe bağlı simge, ortada başlık ve açıklama, sağda isteğe bağlı öğe. */
+@Composable
+fun ListRow(
+    title: String,
+    text: String? = null,
+    textColor: Color = C.Muted,
+    leading: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit = { if (onClick != null) Text("›", fontSize = 20.sp, color = C.Muted) },
+) {
+    Row(
+        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        leading?.invoke()
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
+            if (text != null) Text(text, fontSize = 12.sp, color = textColor, lineHeight = 16.sp)
+        }
+        trailing()
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, text: String?, checked: Boolean, leading: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) =
+    ListRow(title, text, leading = leading, trailing = { OdakSwitch(checked, onChange) })

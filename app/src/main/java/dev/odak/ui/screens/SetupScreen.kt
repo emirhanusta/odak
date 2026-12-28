@@ -123,7 +123,7 @@ fun SetupScreen(resume: Int, requestVpn: () -> Unit, onDone: () -> Unit) {
         }
 
         PrimaryButton(
-            if (usage && access) "Başla" else "Şimdilik geç",
+            if (usage && access) "Tamam" else "Şimdilik geç",
             onClick = onDone,
         )
         Spacer(Modifier.height(8.dp))
@@ -145,7 +145,7 @@ private fun Step(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(title + if (optional) " (isteğe bağlı)" else "", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(text, fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
+                if (!done) Text(text, fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
                 if (!done) TextButton(onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(action + " ›", color = C.Mint, fontWeight = FontWeight.SemiBold)
                 }

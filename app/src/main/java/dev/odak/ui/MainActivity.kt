@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.HorizontalDivider
@@ -50,9 +50,12 @@ import dev.odak.core.Permissions
 import dev.odak.service.DnsVpnService
 import dev.odak.core.Period
 import dev.odak.ui.screens.AppDetailScreen
+import dev.odak.ui.screens.AppListScreen
+import dev.odak.ui.screens.BlockScreenSettings
 import dev.odak.ui.screens.BlocksScreen
 import dev.odak.ui.screens.FocusScreen
 import dev.odak.ui.screens.SchedulesScreen
+import dev.odak.ui.screens.SettingsScreen
 import dev.odak.ui.screens.SetupScreen
 import dev.odak.ui.screens.StatsScreen
 import dev.odak.ui.screens.StrictScreen
@@ -63,11 +66,11 @@ import dev.odak.ui.theme.OdakTheme
 enum class Tab(val label: String, val icon: ImageVector) {
     TODAY("Bugün", Icons.Outlined.Home),
     BLOCKS("Engeller", Icons.Outlined.Shield),
-    SCHEDULES("Programlar", Icons.Outlined.CalendarMonth),
     STATS("Özet", Icons.Outlined.BarChart),
+    SETTINGS("Ayarlar", Icons.Outlined.Settings),
 }
 
-enum class Sub { FOCUS, STRICT, SETUP }
+enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,6 +134,9 @@ private fun Root() {
             detail != null -> detail?.let { (pkg, p) -> AppDetailScreen(pkg, state, p) { detail = null } }
             sub == Sub.FOCUS -> FocusScreen(state, onBack = { sub = null }, onStrict = { sub = Sub.STRICT })
             sub == Sub.STRICT -> StrictScreen(state, onBack = { sub = null })
+            sub == Sub.APPS -> AppListScreen(state) { sub = null }
+            sub == Sub.SCHEDULES -> SchedulesScreen(state) { sub = null }
+            sub == Sub.BLOCK_SCREEN -> BlockScreenSettings(state) { sub = null }
             else -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
                     when (tab) {
@@ -141,11 +147,16 @@ private fun Root() {
                             onStrict = { sub = Sub.STRICT },
                             onSetup = { sub = Sub.SETUP },
                             onStats = { tab = Tab.STATS },
-                            onSchedules = { tab = Tab.SCHEDULES },
+                            onBlocks = { tab = Tab.BLOCKS },
                         )
-                        Tab.BLOCKS -> BlocksScreen(state, requestVpn)
-                        Tab.SCHEDULES -> SchedulesScreen(state)
+                        Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES })
                         Tab.STATS -> StatsScreen(state) { pkg, p -> detail = pkg to p }
+                        Tab.SETTINGS -> SettingsScreen(
+                            state, resume, needsSetup, requestVpn,
+                            onStrict = { sub = Sub.STRICT },
+                            onBlockScreen = { sub = Sub.BLOCK_SCREEN },
+                            onSetup = { sub = Sub.SETUP },
+                        )
                     }
                 }
                 BottomBar(tab) { tab = it }

@@ -54,7 +54,7 @@ internal fun DurationSheet(minutes: Int, strict: Boolean, onDismiss: () -> Unit,
     }
 }
 
-/** Odak oturumu için 5 dakika ile 5 saat arasında süre seçimi. */
+/** Picks a length between 5 minutes and 5 hours for a focus session. */
 @Composable
 internal fun DurationEditor(initial: Int, strict: Boolean, onStart: (Int) -> Unit) {
     var minutes by rememberSaveable { mutableIntStateOf(initial.coerceIn(MIN_FOCUS, MAX_FOCUS)) }

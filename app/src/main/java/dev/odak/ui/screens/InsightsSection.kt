@@ -55,7 +55,7 @@ import dev.odak.ui.Pill
 import dev.odak.ui.theme.C
 import kotlin.math.abs
 
-/** Analiz filtresi; "Tümü" dışındakiler listedeki grupların kendisidir. */
+/** Insight filter; all except "All" are the groups in the list themselves. */
 internal enum class InsightFilter(private val labelText: () -> String, private val emptyText: () -> String, val kinds: Set<InsightKind>) {
     ALL({ tr(R.string.all) }, { tr(R.string.nothing_stands_out_in_this_period) }, InsightKind.entries.toSet()),
     GOOD({ tr(R.string.going_well) }, { tr(R.string.no_notable_improvement_in_this_period) }, setOf(InsightKind.DOWN, InsightKind.GOOD)),
@@ -93,7 +93,7 @@ internal fun InsightsSection(r: StatsReport, filter: InsightFilter, onFilter: (I
     }
 }
 
-/** Dönemin sonucu: önceki döneme göre ne kadar az ya da fazla. */
+/** Result of the period: how much less or more than the previous one. */
 @Composable
 private fun SummaryHero(r: StatsReport) {
     val change = r.totalChange
@@ -162,7 +162,7 @@ private fun icon(i: Insight): ImageVector = when (i.topic) {
     }
 }
 
-/** Dönemin günleri; olayın yaşandığı günler renkli. Ay görünümünde gün adları sığmaz. */
+/** The days of the period; the days it happened on are coloured. Day names do not fit in the month view. */
 @Composable
 private fun DayDots(hits: List<Boolean>, labels: List<String>, color: Color) {
     val named = hits.size <= 7

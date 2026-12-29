@@ -2,7 +2,7 @@ package dev.odak.service
 
 import kotlin.math.abs
 
-/** Engelli sekme seçiliyken ne zaman dokunulacağına ve perdenin ne zaman kapanacağına karar verir. */
+/** Decides when to tap while the blocked tab is selected and when the curtain comes down. */
 class TabSwitch {
     data class Step(val click: Boolean, val cover: Boolean, val again: Boolean)
 
@@ -10,19 +10,19 @@ class TabSwitch {
     private var coveredAt = 0L
     private var leftAt = 0L
 
-    /** [blocked]: engelli sekme seçili mi; sekmeler ekranda değilse null. */
+    /** [blocked]: is the blocked tab selected; null if the tabs are not on screen. */
     fun step(blocked: Boolean?, now: Long): Step = when (blocked) {
         true -> {
             leftAt = 0
             if (coveredAt == 0L) coveredAt = now
             val click = now - clickedAt >= CLICK_GAP_MS
             if (click) clickedAt = now
-            // Uygulama sekmeyi değiştirmiyorsa perde takılı kalmasın.
+            // If the app does not switch the tab, the curtain must not get stuck.
             val cover = now - coveredAt < MAX_COVER_MS
             Step(click, cover, again = cover)
         }
         false -> {
-            // Sekme değişti ama yeni akış çiziliyor olabilir: perdeyi biraz daha tut.
+            // The tab has changed but the new feed may still be drawing: hold the curtain a little longer.
             if (coveredAt != 0L && leftAt == 0L) leftAt = now
             val settling = coveredAt != 0L && now - leftAt < SETTLE_MS && now - coveredAt < MAX_COVER_MS
             if (!settling) reset()
@@ -46,7 +46,7 @@ class TabSwitch {
     }
 }
 
-/** Sayfalayıcının yerini izler: parmak videoyu ekranın dörtte biri kadar sürükleyince "kaydırdı" der. */
+/** Follows the position of the pager: reports a swipe once the finger has dragged the video a quarter of the screen. */
 class SwipeMeter {
     private var from: Int? = null
     private var lastAt = 0L

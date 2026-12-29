@@ -55,12 +55,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Her sayfayı örnek verilerle çizer; çöken ya da boş kalan sayfayı yakalar. */
+/** Draws every page with sample data; catches pages that crash or stay empty. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "tr-w411dp-h1500dp-xhdpi")
 class ScreensTest : ScreenTestBase() {
     @Test fun today() = render("today", full) { TodayScreen(it, false, {}, {}, {}, {}, {}) }
-    /** Sıkı mod düğmesi kapalıyken de görünür ve sayfasını açar. */
+    /** The strict mode button is visible while it is off too, and opens its page. */
     @Test fun todayShowsStrictModeWhenOffAndOn() {
         var opened = 0
         render("today-strict", full, {
@@ -76,7 +76,7 @@ class ScreensTest : ScreenTestBase() {
         full.copy(focusApps = full.blockedApps, focusSites = setOf("haber.net"), focusShorts = setOf("youtube"), hideSiteNames = false),
         { rule.onNodeWithText("Odak sırasında").performClick() }) { BlocksScreen(it, {}, {}, {}) }
     @Test fun blocksEmpty() = render("blocks-empty", OdakState()) { BlocksScreen(it, {}, {}, {}) }
-    /** Gizliyken ad ekranda hiç bulunmaz; kapatılınca olduğu gibi görünür. */
+    /** While hidden, the name is nowhere on screen; when turned off it is shown as it is. */
     @Test fun hiddenSiteNamesAreStars() {
         val s = OdakState(blockedSites = listOf("ornek.com"), keywords = listOf("kumar"))
         render("blocks-hidden", s) { BlocksScreen(it, {}, {}, {}) }
@@ -98,7 +98,7 @@ class ScreensTest : ScreenTestBase() {
     @Test fun focus() = render("focus", full.copy(focus = dev.odak.data.FocusSession(System.currentTimeMillis() - 600_000,
         System.currentTimeMillis() + 1_500_000))) { FocusScreen(it, {}, {}) }
 
-    /** Yükleme günü verinin ortasına düşünce Genel'de önce/sonra karşılaştırması çıkar. */
+    /** If the install day falls in the middle of the data, Overview shows the before/after comparison. */
     @Test fun statsSinceInstall() {
         shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).firstInstallTime =
             System.currentTimeMillis() - 4 * 86_400_000L
@@ -109,7 +109,7 @@ class ScreensTest : ScreenTestBase() {
     @Test fun statsHours() = statsSection("stats-hours", "Saatler", "Haftalık yoğunluk")
     @Test fun statsInsights() = statsSection("stats-insights", "Analizler", "En yoğun saatin", substring = true)
 
-    /** "Dikkat" yalnızca artışları, "İyi giden" yalnızca iyileşmeleri, "Bilgin olsun" yalnızca bilgi notlarını gösterir. */
+    /** "Attention" shows only increases, "Going well" only improvements, "Good to know" only information. */
     @Test fun insightsCanBeFiltered() {
         fun tap(t: String) { rule.onNodeWithText(t, substring = true).performClick(); rule.mainClock.advanceTimeBy(300) }
         render("stats-insights-filter", full, { tap("Analizler"); tap("Dikkat ") }) { StatsScreen(it) { _, _ -> } }
@@ -132,7 +132,7 @@ class ScreensTest : ScreenTestBase() {
 
     @Test fun strictLocks() = render("strict-locks", full, { rule.onNodeWithText("Göster").performClick() }) { StrictScreen(it) {} }
 
-    /** Uygulama ayrıntısından dönünce Özet, seçili bölümde kalır. */
+    /** Coming back from the app details, Summary stays on the selected section. */
     @Test fun statsKeepsItsSectionAfterAppDetail() {
         fun settle() = repeat(10) { rule.mainClock.advanceTimeBy(100); Thread.sleep(50) }
         render("stats-back", full, {
@@ -145,7 +145,7 @@ class ScreensTest : ScreenTestBase() {
         rule.onNodeWithText("Kategoriler").assertExists()
     }
 
-    /** Panelde seçilen limit ve engel tek Kaydet ile yazılır. */
+    /** The limit and the block picked in the panel are written with a single Save. */
     @Test fun savingTheAppRuleStoresLimitAndBlock() {
         render("app-rule-saved", full.copy(limits = emptyMap()), {
             rule.onNodeWithText("45 dk").performClick()
@@ -155,7 +155,7 @@ class ScreensTest : ScreenTestBase() {
         assertEquals(AppLimit(x, 45), app.store.current.limits[x])
     }
 
-    /** Engel o an çalışmıyorsa satır "engelli" demez. */
+    /** If the block is not active right now, the row does not say "blocked". */
     @Test fun blockedLabelSaysWhetherTheBlockIsActiveNow() {
         val now = System.currentTimeMillis()
         val s = OdakState(blockedApps = setOf(x), focusApps = setOf(x))
@@ -164,14 +164,14 @@ class ScreensTest : ScreenTestBase() {
         assertEquals("Her zaman engelli", blockedLabel(s.copy(focusApps = emptySet()), x, now))
     }
 
-    /** Sekmeye dokunmak yalnızca listeyi gösterir: engeller değişmez, öteki listenin uygulaması görünmez. */
+    /** Tapping a tab only shows the list: blocks do not change and the other list's app is not shown. */
     @Test fun switchingTheTabChangesNoBlock() {
         render("blocks-switched", full, { rule.onNodeWithText("Odak sırasında").performClick() }) { BlocksScreen(it, {}, {}, {}) }
         assertEquals(full, app.store.current)
         rule.onNodeWithText("Instagram").assertDoesNotExist()
     }
 
-    /** Bir uygulama aynı anda tek listede durur; kaldırınca ikisinden de çıkar. */
+    /** An app is on only one list at a time; removing it takes it off both. */
     @Test fun anAppIsInOneListAtATime() {
         app.store.update { OdakState() }
         app.actions.setBlockedApp(x, true, focusOnly = true)
@@ -182,7 +182,7 @@ class ScreensTest : ScreenTestBase() {
         assertEquals(OdakState(), app.store.current)
     }
 
-    /** Sıkı mod kilitliyken her zaman engelli olan odak listesine taşınamaz. */
+    /** While strict mode is locked, an app that is always blocked cannot be moved to the focus list. */
     @Test fun strictModeRefusesMovingToTheFocusList() {
         val now = System.currentTimeMillis()
         val s = OdakState(blockedApps = setOf(x), blockedSites = listOf("a.com"), shortsBlocked = setOf("youtube"),
@@ -194,7 +194,7 @@ class ScreensTest : ScreenTestBase() {
         assertEquals(s, app.store.current)
     }
 
-    /** Eski sürümün kaydettiği hazır mesaj dile göre değişir, kullanıcının yazdığı mesaj aynen kalır. */
+    /** The default message saved by an old version follows the language; a message the user wrote stays as it is. */
     @Test fun theOldDefaultMessageFollowsTheLanguage() {
         fun load(m: String) = dev.odak.data.Store.fromJson(org.json.JSONObject().put("message", m))
         assertEquals("", load("Bir nefes al. Buraya neden geldin?").message)
@@ -202,7 +202,7 @@ class ScreensTest : ScreenTestBase() {
         assertEquals("Ders çalış", load("Ders çalış").messageText)
     }
 
-    /** Eski sürümün tek anahtarı yeni listelere çevrilir, yeni kayıt aynen geri okunur. */
+    /** The single switch of the old version is converted to the new lists; a new record is read back unchanged. */
     @Test fun oldAlwaysFlagsMigrateToTheLists() {
         val old = dev.odak.data.Store.toJson(full).apply {
             listOf("focusApps", "focusSites", "focusShorts").forEach { remove(it) }

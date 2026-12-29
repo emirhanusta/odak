@@ -1,6 +1,6 @@
 package dev.odak.service
 
-/** IPv4/UDP içindeki DNS sorgularını ayrıştırmak ve yanıt paketini kurmak için en küçük yardımcılar. */
+/** Minimal helpers to parse DNS queries inside IPv4/UDP and to build the reply packet. */
 object DnsPacket {
     class Query(
         val srcIp: ByteArray,
@@ -17,7 +17,7 @@ object DnsPacket {
         if (p.size < 28 || (p[0].toInt() shr 4) != 4) return null
         val ihl = (p[0].toInt() and 0x0F) * 4
         val total = minOf(u16(p, 2), p.size)
-        if (p[9].toInt() != 17 || total < ihl + 8) return null // yalnız UDP
+        if (p[9].toInt() != 17 || total < ihl + 8) return null // UDP only
         val dstPort = u16(p, ihl + 2)
         if (dstPort != 53) return null
         val dns = p.copyOfRange(ihl + 8, total)
@@ -32,7 +32,7 @@ object DnsPacket {
         )
     }
 
-    /** DNS sorusundaki alan adını okur (sıkıştırma soruda kullanılmaz). */
+    /** Reads the domain name in the DNS question (questions do not use compression). */
     fun questionName(dns: ByteArray): String? {
         if (u16(dns, 4) < 1) return null
         var i = 12
@@ -47,21 +47,21 @@ object DnsPacket {
         return null
     }
 
-    /** Sorgunun başlığını ve sorusunu koruyarak NXDOMAIN yanıtı üretir. */
+    /** Builds an NXDOMAIN reply that keeps the header and question of the query. */
     fun nxdomain(query: ByteArray): ByteArray {
-        // Soru bölümünün sonunu bul (ad + QTYPE + QCLASS)
+        // Find the end of the question section (name + QTYPE + QCLASS)
         var i = 12
         while (i < query.size && query[i].toInt() != 0) i += 1 + (query[i].toInt() and 0xFF)
         val end = minOf(i + 5, query.size)
         val r = query.copyOfRange(0, end)
-        r[2] = (0x80 or (query[2].toInt() and 0x79)).toByte() // QR=1, opcode ve RD korunur
+        r[2] = (0x80 or (query[2].toInt() and 0x79)).toByte() // QR=1, opcode and RD are kept
         r[3] = 0x83.toByte() // RA=1, RCODE=3 (NXDOMAIN)
         r[4] = 0; r[5] = 1 // QDCOUNT=1
         for (k in 6..11) r[k] = 0 // AN/NS/AR = 0
         return r
     }
 
-    /** DNS yanıtını, sorgunun kaynağına geri giden bir IPv4/UDP paketine sarar. */
+    /** Wraps the DNS reply in an IPv4/UDP packet that goes back to the source of the query. */
     fun buildUdpReply(q: Query, payload: ByteArray): ByteArray {
         val total = 20 + 8 + payload.size
         val p = ByteArray(total)
@@ -78,7 +78,7 @@ object DnsPacket {
         p[22] = (q.srcPort shr 8).toByte(); p[23] = q.srcPort.toByte()
         val udpLen = 8 + payload.size
         p[24] = (udpLen shr 8).toByte(); p[25] = udpLen.toByte()
-        // UDP sağlama toplamı IPv4'te isteğe bağlıdır; 0 bırakılır.
+        // The UDP checksum is optional in IPv4; it is left at 0.
         System.arraycopy(payload, 0, p, 28, payload.size)
         return p
     }

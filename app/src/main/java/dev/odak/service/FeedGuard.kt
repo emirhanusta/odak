@@ -11,8 +11,8 @@ import dev.odak.core.ShortForm
 import dev.odak.tr
 
 /**
- * Sekmeli akışları ve video sayfalayıcısını izler (X). Bu uygulamalar Compose ile yazıldığı için aranan
- * yerler kimlikle bulunamıyor, ekran ağacı geziliyor; tek gezişte hepsi toplanır ve bulunan sekmeler saklanır.
+ * Watches feeds with tabs and the video pager (X). These apps are written in Compose, so the places we look for
+ * cannot be found by id and the screen tree is walked; one walk collects everything and the tabs found are kept.
  */
 class FeedGuard(
     private val service: AccessibilityService,
@@ -42,7 +42,7 @@ class FeedGuard(
         lastStepAt = System.currentTimeMillis()
     }
 
-    /** Yalnızca telefonda elle açılınca yazar: adb shell setprop log.tag.OdakFeed DEBUG */
+    /** Writes only when switched on by hand on the phone: adb shell setprop log.tag.OdakFeed DEBUG */
     private inline fun log(text: () -> String) {
         if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, text())
     }
@@ -53,7 +53,7 @@ class FeedGuard(
     fun onEvent(p: String, event: AccessibilityEvent) {
         val now = System.currentTimeMillis()
         if (active(p, now).isEmpty()) {
-            // Klavye gibi pencereler buraya hiç gelmez; başka bir uygulama açıldıysa izlemeyi bırak.
+            // Windows such as the keyboard never get here; if another app has opened, stop watching.
             if (pkg != null && (p == pkg || event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) stop()
             return
         }
@@ -61,11 +61,11 @@ class FeedGuard(
         tune(true)
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
             log { "scroll x=${event.scrollX}/${event.maxScrollX} y=${event.scrollY}/${event.maxScrollY}" }
-            // Sekmeler arasında yana kayma başladı: sıradaki bakışı bekleme.
+            // A sideways move between the tabs has started: do not wait for the next look.
             if (event.maxScrollX > 0 && tabs != null) lookNow() else onScroll(event, now)
             return
         }
-        // Ekran yeni açıldı: sekmeler çizilene kadar sık bak.
+        // The screen has just opened: look often until the tabs are drawn.
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) fastUntil = now + FAST_MS
         schedule(now)
     }
@@ -81,7 +81,7 @@ class FeedGuard(
         tune(false)
     }
 
-    /** Bekleyen bakış varken gelen olaylar kaybolmaz: bakış her zaman son olaydan sonra yapılır. */
+    /** Events that arrive while a look is pending are not lost: a look always runs after the last event. */
     private fun schedule(now: Long) {
         if (pending) return
         pending = true
@@ -121,7 +121,7 @@ class FeedGuard(
     private fun checkTabs(sf: ShortForm, found: Tabs?, now: Long) {
         val s = tabSwitch.step(found?.blocked?.selectedUpTo(3), now)
         log { "tab $s" }
-        // Önce perde, sonra dokunuş: akış aradaki sürede de görünmesin.
+        // Curtain first, tap second, so the feed is not visible in between either.
         if (s.cover && found != null) {
             val box = Rect()
             found.blocked.getBoundsInScreen(box)
@@ -131,9 +131,9 @@ class FeedGuard(
             curtain.hide()
         }
         if (s.click && found != null) {
-            // Perde ancak bu iş bitince çizilir; dokunuşu bir kare, kaydı perde oturana kadar beklet.
+            // The curtain is drawn only after this work ends; hold the tap for a frame and the record until it has settled.
             handler.postDelayed({
-                // Sekme bu arada değiştiyse yeniden dokunma: açık sekmeye dokunmak akışı başa sarar.
+                // If the tab has changed meanwhile, do not tap again: tapping the open tab scrolls its feed to the top.
                 if (!found.blocked.refresh() || !found.blocked.selectedUpTo(3)) return@postDelayed
                 found.target.clickableUpTo(3)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 log { "clicked" }
@@ -143,7 +143,7 @@ class FeedGuard(
         if (s.again) schedule(now)
     }
 
-    /** İlk açılan videoyu paylaşanı hatırlar; kaydırma olayı gelmese bile paylaşan değişince oynatıcıdan çıkar. */
+    /** Remembers who posted the first video; leaves the player when the poster changes even without a scroll event. */
     private fun checkPager(sf: ShortForm, screen: Screen, now: Long) {
         if (!screen.pager) {
             pagerFirst = null
@@ -151,7 +151,7 @@ class FeedGuard(
         }
         if (screen.handles.isEmpty()) return
         val first = pagerFirst
-        // Açılış animasyonu sürerken ekran değişebilir: ilk saniyede gördüğümüzü "ilk video" say.
+        // The screen can change during the opening animation: what we see in the first second is the "first video".
         if (first == null || now - pagerSince < OPENING_MS) {
             if (first == null) {
                 pagerSince = now
@@ -163,14 +163,14 @@ class FeedGuard(
         if (screen.handles != first) leaveVideo(sf, now)
     }
 
-    /** Sıradaki videonun gelmesini beklemeden, sayfalayıcı kaymaya başlayınca çık. */
+    /** Leave as soon as the pager starts to move, without waiting for the next video. */
     private fun onScroll(event: AccessibilityEvent, now: Long) {
         if (pagerFirst == null || now - pagerSince < OPENING_MS) return
         val sf = active(pkg ?: return, now).firstOrNull { it.pagerTag != null } ?: return
         val source = event.source ?: return
         val box = Rect()
         source.getBoundsInScreen(box)
-        // Sayfalayıcının kendisinde etiket yok; boyu sayfa boyunun tam katı olduğu için yorum listesinden ayrılır.
+        // The pager itself has no tag; its length is an exact multiple of the page height, unlike the list of replies.
         if (box.height() <= 0 || event.maxScrollY < box.height() || event.maxScrollY % box.height() != 0) return
         if (swipe.moveTo(event.scrollY, box.height(), now)) leaveVideo(sf, now)
     }
@@ -184,7 +184,7 @@ class FeedGuard(
         onBlocked(sf, tr(R.string.scrolling_is_off_only_the_video))
     }
 
-    /** Ağacı bir kez gezer; sekmelerin ikisi de bulununca durur. */
+    /** Walks the tree once; stops when both tabs are found. */
     private fun scan(root: AccessibilityNodeInfo, tabForm: ShortForm?, pagerForm: ShortForm?): Screen {
         val pairs = tabForm?.tabTexts.orEmpty()
         val blocked = arrayOfNulls<AccessibilityNodeInfo>(pairs.size)
@@ -214,7 +214,7 @@ class FeedGuard(
         return Screen(null, pager, handles.joinToString(" "))
     }
 
-    /** İzlenen uygulama öndeyken olayları daha çabuk iste ve kaydırmaları da al; çıkınca eski haline döndür. */
+    /** While the watched app is in front, ask for events sooner and include scrolls; restore the settings on leaving. */
     private fun tune(on: Boolean) {
         if (tuned == on) return
         val info = service.serviceInfo ?: return
@@ -244,9 +244,9 @@ class FeedGuard(
         const val FAST_MS = 3000L
         const val FAST_GAP_MS = 80L
         const val GAP_MS = 300L
-        /** Sekmeler biliniyorsa bakış ucuzdur, daha sık yapılır. */
+        /** Once the tabs are known a look is cheap, so it runs more often. */
         const val KNOWN_GAP_MS = 120L
-        /** Videoda asıl işaret kaydırma olayı; ağacı seyrek gez ki olay beklemesin. */
+        /** In a video the scroll event is the main signal; walk the tree rarely so the event does not have to wait. */
         const val PAGER_GAP_MS = 600L
         const val FRAME_MS = 20L
         const val NOTICE_MS = 400L
@@ -254,7 +254,7 @@ class FeedGuard(
         const val BACK_GAP_MS = 1200L
         const val MAX_NODES = 1500
         const val FAST_TIMEOUT_MS = 0L
-        /** accessibility_service_config.xml içindeki değer. */
+        /** The value in accessibility_service_config.xml. */
         const val SLOW_TIMEOUT_MS = 150L
     }
 }

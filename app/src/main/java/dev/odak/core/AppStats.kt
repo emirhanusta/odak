@@ -10,19 +10,19 @@ import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Tek bir uygulamanın seçili dönemdeki ayrıntılı özeti. */
+/** Detailed summary of one app for the selected period. */
 data class AppReport(
     val pkg: String,
     val label: String,
     val category: String,
     val period: Period,
-    /** Dönem toplamı. */
+    /** Total of the period. */
     val totalMs: Long,
     val avgPerDayMs: Long,
-    /** Günlük ortalamanın önceki döneme göre değişimi (%). */
+    /** Change of the daily average from the previous period (%). */
     val change: Int?,
     val changeLabel: String,
-    /** Toplam ekran süresi içindeki payı (%). */
+    /** Share of the total screen time (%). */
     val sharePct: Int,
     val opens: Int,
     val opensPerDay: Double,
@@ -31,12 +31,12 @@ data class AppReport(
     val longestDate: LocalDate?,
     val barsLabel: String,
     val bars: List<Bar>,
-    /** Günlük ortalama, saat başına. Eski kayıtlarda boş olabilir. */
+    /** Daily average per hour. Can be empty in old records. */
     val hourly: List<Long>,
     val hasHourly: Boolean,
     val peakHour: Int,
     val parts: List<Part>,
-    /** Son 4 hafta, haftanın günlerine göre günlük ortalama (Pzt=0). */
+    /** Last 4 weeks, daily average per weekday (Mon=0). */
     val weekdays: List<Long>,
     val avgFirstOpenMin: Int?,
     val daysUsed: Int,

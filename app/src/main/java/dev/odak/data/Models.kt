@@ -5,7 +5,7 @@ import dev.odak.tr
 import dev.odak.trn
 import java.util.UUID
 
-/** Haftanın günleri bit maskesi: Pazartesi = bit 0 ... Pazar = bit 6. */
+/** Weekday bit mask: Monday = bit 0 ... Sunday = bit 6. */
 data class Schedule(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
@@ -15,7 +15,7 @@ data class Schedule(
     val enabled: Boolean = true,
 )
 
-/** Limitler: bir alan 0 ise o limit yok demektir. [opensPerHour] son 60 dakikadaki açılışları sınırlar. */
+/** Limits: a field of 0 means there is no such limit. [opensPerHour] limits the opens in the last 60 minutes. */
 data class AppLimit(
     val pkg: String,
     val minutes: Int = 0,
@@ -24,7 +24,7 @@ data class AppLimit(
 ) {
     val isEmpty: Boolean get() = minutes <= 0 && opens <= 0 && opensPerHour <= 0
 
-    /** Ekranda gösterilen kısa özet, ör. "Günde 30 dk · saatte 3 açılış". */
+    /** Short summary shown on screen, e.g. "30 min a day · 3 opens an hour". */
     fun summary(): String = listOfNotNull(
         minutes.takeIf { it > 0 }?.let { tr(R.string.min_a_day, it) },
         opens.takeIf { it > 0 }?.let { trn(R.plurals.opens_a_day, it) },
@@ -67,31 +67,31 @@ data class OdakState(
     val strict: StrictConfig = StrictConfig(),
     val focus: FocusSession? = null,
     val focusHistory: List<FocusRecord> = emptyList(),
-    /** pkg -> bu zamana kadar izinli */
+    /** pkg -> allowed until this time */
     val allowances: Map<String, Long> = emptyMap(),
-    /** Sıkı moddan bekleyerek çıkma isteğinin başladığı an. */
+    /** When the request to leave strict mode by waiting started. */
     val unlockRequestAt: Long? = null,
-    /** Sıkı modun kilitlerinin bu ana kadar askıda olduğu an. */
+    /** The locks of strict mode are suspended until this time. */
     val strictPausedUntil: Long = 0,
     val siteFilterEnabled: Boolean = false,
-    /** Engellenen kısa video bölümleri ([dev.odak.core.ShortForm.key]). */
+    /** Blocked feeds ([dev.odak.core.ShortForm.key]). */
     val shortsBlocked: Set<String> = emptySet(),
-    /** Engellerden yalnızca odak oturumu ya da program sırasında geçerli olanlar; geri kalanı her zaman geçerlidir. */
+    /** The blocks that apply only during a focus session or schedule; the rest always apply. */
     val focusApps: Set<String> = emptySet(),
-    /** Aynı ayrım site ve kelimeler için. */
+    /** The same split for sites and words. */
     val focusSites: Set<String> = emptySet(),
-    /** Aynı ayrım kısa video bölümleri için. */
+    /** The same split for feeds. */
     val focusShorts: Set<String> = emptySet(),
-    /** Engel ekranında "bunun yerine" önerilen uygulamalar (en fazla 2). */
+    /** Apps suggested as "do this instead" on the block screen (at most 2). */
     val suggestedApps: List<String> = emptyList(),
-    /** Site ve kelime adları listede ve engel ekranında yıldızla gizlensin mi? */
+    /** Should site and word names be hidden with stars in the list and on the block screen? */
     val hideSiteNames: Boolean = true,
-    /** Engel ekranındaki mesaj; boşsa seçili dildeki hazır mesaj gösterilir ([messageText]). */
+    /** Message on the block screen; if empty, the default one in the selected language is shown ([messageText]). */
     val message: String = "",
-    /** gün (yyyy-MM-dd) -> pkg (veya site:alanadı) -> engellenen deneme sayısı */
+    /** day (yyyy-MM-dd) -> pkg (or site:domain) -> number of blocked attempts */
     val attempts: Map<String, Map<String, Int>> = emptyMap(),
     val onboardingDone: Boolean = false,
-    /** Odak oturumu için en son seçilen süre, dakika. */
+    /** The last length picked for a focus session, in minutes. */
     val focusMinutes: Int = 45,
 ) {
     val messageText: String get() = message.ifBlank { tr(R.string.take_a_breath_why_did_you) }
@@ -103,7 +103,7 @@ enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_H
 
 data class BlockReason(
     val kind: BlockKind,
-    /** Engelin biteceği an; bilinmiyorsa null. */
+    /** When the block ends; null if unknown. */
     val until: Long?,
     val schedule: String = "",
     val limit: Int = 0,
@@ -118,5 +118,5 @@ data class BlockReason(
     }
 }
 
-/** Gizlenen site ya da kelime: harfler yıldız olur, nokta kalır ki site kelimeden ayrılabilsin. */
+/** A hidden site or word: letters become stars, the dot stays so a site can be told from a word. */
 fun maskName(name: String): String = name.map { if (it == '.') '.' else '*' }.joinToString("")

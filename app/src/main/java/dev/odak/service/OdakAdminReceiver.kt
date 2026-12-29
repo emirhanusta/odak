@@ -8,7 +8,7 @@ import android.content.Intent
 import dev.odak.OdakApp
 import dev.odak.core.Rules
 
-/** Cihaz yöneticisi etkinken uygulama kaldırılamaz; önce yöneticilikten çıkarılması gerekir. */
+/** While the device admin is active the app cannot be uninstalled; it has to be removed as admin first. */
 class OdakAdminReceiver : DeviceAdminReceiver() {
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
         val s = OdakApp.instance.store.current

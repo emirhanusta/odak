@@ -8,16 +8,16 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Odak yüklenmeden önceki ve sonraki günlük ortalama ekran süresinin karşılaştırması. */
+/** Compares the daily average screen time before and after Odak was installed. */
 data class SinceInstall(
     val beforeMs: Long,
     val beforeDays: Int,
     val afterMs: Long,
     val afterDays: Int,
     val change: Int,
-    /** Önce, ardından yüklemeden sonraki haftaların (en çok son [MAX_WEEKS]) günlük ortalaması. */
+    /** Before, then the daily average of each week after the install (at most the last [MAX_WEEKS]). */
     val bars: List<Bar>,
-    /** Günlük süresi en çok değişen uygulamalar: paket, önce, sonra. */
+    /** Apps whose daily time changed the most: package, before, after. */
     val apps: List<AppChange>,
 ) {
     data class AppChange(val pkg: String, val beforeMs: Long, val afterMs: Long) {
@@ -32,13 +32,13 @@ data class SinceInstall(
         private fun percent(before: Long, after: Long) = ((after - before) * 100.0 / before).roundToInt()
 
         /**
-         * Yükleme günü ve bugün yarım gün oldukları için sayılmaz. Süresi sıfır olan günler verisi kalmamış günlerdir.
-         * Yüklemeden önce ya da sonra hiç tam gün yoksa null döner.
+         * The install day and today are partial days, so they do not count. Days with zero time are days without data.
+         * Returns null if there is no full day before or after the install.
          */
         fun build(installed: LocalDate, today: LocalDate, days: List<DaySummary>): SinceInstall? {
             val used = days.filter { it.total > 0 }.sortedBy { it.date }
             val old = used.filter { it.date < installed }
-            // Android'in sakladığı en eski gün çoğunlukla yarımdır.
+            // The oldest day Android keeps is usually partial.
             val before = if (old.size > 1) old.drop(1) else old
             val after = used.filter { it.date > installed && it.date < today }
             if (before.isEmpty() || after.isEmpty()) return null

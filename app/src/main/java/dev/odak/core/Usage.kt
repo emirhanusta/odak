@@ -9,23 +9,23 @@ import dev.odak.ui.BlockActivity
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Bir uygulamanın ön planda kaldığı tek bir aralık. */
+/** A single interval in which an app was in the foreground. */
 data class UsageSession(val pkg: String, val start: Long, val end: Long) {
     val millis: Long get() = end - start
 }
 
-/** Bir zaman aralığında olaylardan çıkarılan ham kullanım. */
+/** Raw usage read from the events of a time range. */
 data class UsageSlice(
     val sessions: List<UsageSession>,
-    /** Ekran kilidinin açıldığı anlar. */
+    /** The times the screen was unlocked. */
     val unlocks: List<Long>,
 )
 
-/** Bugünün anlık özeti (limit kontrolleri için). */
+/** Live summary of today (for limit checks). */
 class UsageToday(
     private val ms: Map<String, Long>,
     private val openCounts: Map<String, Int>,
-    /** Uygulama başına oturum başlangıçları (bugün ve son 1 saat). */
+    /** Session starts per app (today and the last hour). */
     private val starts: Map<String, List<Long>> = emptyMap(),
 ) {
     fun millis(pkg: String): Long = ms[pkg] ?: 0L
@@ -35,7 +35,7 @@ class UsageToday(
 
 class UsageReader(private val context: Context) {
     private val usm = context.getSystemService(UsageStatsManager::class.java)
-    /** Odak'ın kendisi de ekran süresidir; yalnızca engel ekranı sayılmaz (bkz. [read]). */
+    /** Odak itself is screen time too; only the block screen does not count (see [read]). */
     private val ignored: Set<String> by lazy { ignoredPackages(context) - context.packageName }
     private val blockScreen = BlockActivity::class.java.name
 
@@ -65,19 +65,19 @@ class UsageReader(private val context: Context) {
                     }
                 }
                 UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    // Aynı uygulamanın yeni ekranı açıldıktan sonra eskisinin "durdu" olayı gelir; o, oturumu bitirmez.
+                    // The old screen's "stopped" event arrives after a new screen of the same app has opened; it does not end the session.
                     if (curPkg == e.packageName && curClass == e.className) close(t)
                 }
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.KEYGUARD_SHOWN -> close(t)
                 UsageEvents.Event.KEYGUARD_HIDDEN -> unlocks += t
             }
         }
-        // Şu an açık olan uygulama
+        // The app that is open right now
         close(to)
         return UsageSlice(merge(sessions), unlocks)
     }
 
-    /** Aynı uygulamanın 2 sn'den kısa aralıklarla bölünmüş oturumlarını birleştirir. */
+    /** Merges sessions of the same app that are less than 2 s apart. */
     private fun merge(list: List<UsageSession>): List<UsageSession> {
         val out = mutableListOf<UsageSession>()
         for (s in list.sortedBy { it.start }) {
@@ -91,12 +91,12 @@ class UsageReader(private val context: Context) {
 
     private var cache: Pair<Long, UsageToday>? = null
 
-    /** Bugünün kullanımını en fazla 15 sn'de bir yeniden hesaplar. */
+    /** Recalculates today's usage at most every 15 s. */
     @Synchronized
     fun today(now: Long = System.currentTimeMillis()): UsageToday {
         cache?.let { (at, v) -> if (now - at < 15_000) return v }
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        // Saatlik açılış limiti için gece yarısından önceki son saati de oku.
+        // Also read the last hour before midnight, for the opens-per-hour limit.
         val from = minOf(start, now - 3_600_000L)
         val all = read(from, now)
         val todays = all.sessions.filter { it.end > start }.map { if (it.start < start) it.copy(start = start) else it }

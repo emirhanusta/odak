@@ -4,12 +4,12 @@ import dev.odak.R
 import dev.odak.tr
 
 /**
- * Uygulamaların içindeki bağımlılık yapan bölümler (kısa videolar, öneri akışları).
+ * Addictive parts inside apps (short videos, recommendation feeds).
  *
- * [viewIds] olanlar oynatıcı ekranıdır: bu kimliklerden biri görünürse geri tuşuyla çıkılır.
- * [tabTexts] olanlar bir sekmedir: (engelli sekme, geçilecek sekme) adlarından engelli olan seçiliyse
- * diğerine dokunulur. Uygulamalar arayüzlerini güncelledikçe bunlar değişebilir; bozulursa buraya
- * yenisini eklemek yeter.
+ * Those with [viewIds] are a player screen: if one of these ids is visible, Odak leaves it with the back button.
+ * Those with [tabTexts] are a tab: (blocked tab, tab to switch to). If the blocked one is selected,
+ * the other one is tapped. These can change when the apps update their layout; if one breaks,
+ * adding the new name here is enough.
  */
 enum class ShortForm(
     val key: String,
@@ -18,9 +18,9 @@ enum class ShortForm(
     val packages: List<String>,
     val viewIds: List<String> = emptyList(),
     val tabTexts: List<Pair<String, String>> = emptyList(),
-    /** Tam ekran video sayfalayıcısının etiketi: ilk video izlenir, başka videoya kaydırılınca geri çıkılır. */
+    /** Tag of the full screen video pager: the first video plays, swiping to another one leaves the player. */
     val pagerTag: String? = null,
-    /** Bu sürümde sunuluyor mu? */
+    /** Is it offered in this edition? */
     val available: Boolean = true,
     private val hintText: (String) -> String = { tr(R.string.itself_stays_open, it) },
 ) {
@@ -54,7 +54,7 @@ enum class ShortForm(
     val hint: String get() = hintText(app)
 
     companion object {
-        /** Bu sürümde sunulan bölümler. */
+        /** The feeds offered in this edition. */
         val all: List<ShortForm> = entries.filter { it.available }
         private val byPackage = all.flatMap { sf -> sf.packages.map { it to sf } }.groupBy({ it.first }, { it.second })
         fun forPackage(pkg: String): List<ShortForm> = byPackage[pkg].orEmpty()

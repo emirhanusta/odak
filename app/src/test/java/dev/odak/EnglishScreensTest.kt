@@ -64,8 +64,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * İngilizce arayüz: hiçbir sayfada Türkçe metin kalmadığını denetler. README'deki görüntüler de buradan gelir
- * (build/readme), bu yüzden telefon boyutunda ve daha gerçekçi örnek verilerle çizilir.
+ * English interface: checks that no page has Turkish text left. The README images come from here too
+ * (build/readme), so it draws at phone size and with more realistic sample data.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-w411dp-h860dp-xhdpi")
@@ -84,7 +84,7 @@ class EnglishScreensTest : ScreenTestBase() {
             "com.spotify.music" to ApplicationInfo.CATEGORY_AUDIO, books to ApplicationInfo.CATEGORY_PRODUCTIVITY)
         val usm = shadowOf(app.getSystemService(UsageStatsManager::class.java))
         val now = System.currentTimeMillis()
-        // Günde 38 kilit açma.
+        // 38 unlocks a day.
         (1..13 * 38).forEach { usm.addEvent("android", now - it * 86_400_000L / 38, UsageEvents.Event.KEYGUARD_HIDDEN) }
         sampleApps.forEach { (pkg, _) ->
             val icon = checkNotNull(javaClass.getResourceAsStream("/icons/$pkg.png")) { "ikon yok: $pkg" }
@@ -93,7 +93,7 @@ class EnglishScreensTest : ScreenTestBase() {
         }
     }
 
-    /** Alt menüyle birlikte, telefonda göründüğü gibi. */
+    /** Together with the bottom bar, as it looks on a phone. */
     private fun page(name: String, tab: Tab, state: OdakState = sample, act: () -> Unit = {}, content: @Composable (OdakState) -> Unit) {
         render(name, state, act) { s ->
             Column {
@@ -104,13 +104,13 @@ class EnglishScreensTest : ScreenTestBase() {
         assertEnglish()
     }
 
-    /** İki hafta: ilk hafta yoğun, son hafta daha az. Gece kullanım yok. */
+    /** Two weeks: the first one busy, the last one less so. No use at night. */
     override fun sessions(now: Long, apps: List<String>) = (13 downTo 0).flatMap { day ->
         val midnight = LocalDate.now().minusDays(day.toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         (7..22).map { h ->
             val start = midnight + h * 3_600_000L + (day * 7 + h) % 20 * 60_000L
             val minutes = (if (h >= 19) 22 + (day * 5) % 12 else 4 + (h * 5 + day * 3) % 11) * (if (day >= 7) 15 else 10) / 10
-            // İlk uygulamalar daha sık seçilir ki sıralama gerçekçi olsun.
+            // The first apps are picked more often, so the ranking looks realistic.
             val k = (h * 5 + day * 3) % 14
             Triple(apps[if (k < 4) 0 else if (k < 7) 1 else if (k < 9) 2 else k - 7], start, start + minutes * 60_000L)
         }
@@ -135,9 +135,9 @@ class EnglishScreensTest : ScreenTestBase() {
         rule.mainClock.advanceTimeBy(300)
     }
 
-    /** Ekrandaki metinlerde Türkçeye özgü harf kaldı mı? ("Türkçe" dil seçeneğinin adı olduğu için serbest.) */
+    /** Is there a letter that only Turkish uses left on screen? ("Türkçe" is allowed as the name of the language option.) */
     private fun assertEnglish() {
-        val texts = rule.onAllNodes(SemanticsMatcher("her düğüm") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap { n ->
+        val texts = rule.onAllNodes(SemanticsMatcher("every node") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap { n ->
             n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
         }
         assertEquals(emptyList<String>(), texts.filter { t -> t != "Türkçe" && t.any { it in "çğıöşüÇĞİÖŞÜ" } })
@@ -147,16 +147,16 @@ class EnglishScreensTest : ScreenTestBase() {
     @Test fun todayEmpty() { render("today-empty", OdakState()) { TodayScreen(it, true, {}, {}, {}, {}, {}) }; assertEnglish() }
     @Test fun blocksAlways() { page("blocks-always", Tab.BLOCKS) { BlocksScreen(it, {}, {}, {}) } }
     @Test fun blocksFocus() { page("blocks-focus", Tab.BLOCKS, act = { tap("During focus") }) { BlocksScreen(it, {}, {}, {}) } }
-    /** Kısa video ve akış engelleri, sayfa sonuna kaydırılmış halde. */
+    /** Short video and feed blocks, scrolled to the end of the page. */
     @Test fun feeds() = page("feeds", Tab.BLOCKS, sample.copy(shortsBlocked = ShortForm.all.map { it.key }.toSet()), {
-        // performScrollTo, saat elle ilerletildiği için hiç bitmiyor; parmakla kaydır.
+        // performScrollTo never ends because the clock is moved by hand; scroll with a finger.
         repeat(3) {
             rule.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
             rule.mainClock.advanceTimeBy(1500)
         }
         rule.onNodeWithText(ShortForm.all.last().hint).assertIsDisplayed()
     }) { BlocksScreen(it, {}, {}, {}) }
-    /** Süre paneli, uygulamadaki gibi sayfanın üstünde alttan açılmış halde. */
+    /** The duration panel, opened from the bottom over the page as in the app. */
     @Test fun customTime() {
         page("custom-time", Tab.TODAY, act = { rule.onNodeWithContentDescription("5 minutes more").performClick() }) {
             TodayScreen(it, false, {}, {}, {}, {}, {})
@@ -166,7 +166,7 @@ class EnglishScreensTest : ScreenTestBase() {
                 }
             }
         }
-        // Arkadaki sayfanın örnek süreleri saate göre değişir ve aynı yazıyı gösterebilir; panel en üstte.
+        // The sample times on the page behind depend on the hour and can show the same text; the panel is on top.
         rule.onAllNodesWithText("1h 20m").onLast().assertIsDisplayed()
         rule.onAllNodesWithText("Start").onLast().performClick()
         val s = app.store.current
@@ -177,7 +177,7 @@ class EnglishScreensTest : ScreenTestBase() {
     @Test fun customTimeStays() { render("today-custom", sample.copy(focusMinutes = 80)) { TodayScreen(it, false, {}, {}, {}, {}, {}) }; rule.onNodeWithText("Custom time · 1h 20m").assertIsDisplayed() }
     @Test fun insightsTop() { render("insights-day", sample, { tap("Day"); tap("Insights") }) { StatsScreen(it) { _, _ -> } }; assertEnglish() }
     @Test fun appList() { render("app-list", sample) { AppListScreen(it, false) {} }; assertEnglish() }
-    /** Limit paneli, uygulamadaki gibi listenin üstünde alttan açılmış halde. */
+    /** The limit panel, opened from the bottom over the list as in the app. */
     @Test fun appRule() = page("app-rule", Tab.BLOCKS, sample.copy(limits = mapOf(yt to AppLimit(yt, 30, 10)))) {
         BlocksScreen(it, {}, {}, {})
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.BottomCenter) {

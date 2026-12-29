@@ -143,7 +143,7 @@ private fun ScheduleEditor(initial: Schedule, isNew: Boolean, onDismiss: () -> U
     var start by remember { mutableIntStateOf(initial.startMin) }
     var end by remember { mutableIntStateOf(initial.endMin) }
     var days by remember { mutableIntStateOf(initial.days) }
-    var picking by remember { mutableStateOf<Boolean?>(null) } // true = başlangıç
+    var picking by remember { mutableStateOf<Boolean?>(null) } // true = start
 
     AlertDialog(
         onDismissRequest = onDismiss,

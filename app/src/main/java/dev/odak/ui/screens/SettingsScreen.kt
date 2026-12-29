@@ -118,7 +118,7 @@ fun SettingsScreen(
     }
 }
 
-/** Uygulama dili; seçimi Android saklar (Ayarlar > Uygulamalar > Odak > Dil ile aynı ayar). */
+/** App language; Android stores the choice (the same setting as Settings > Apps > Odak > Language). */
 @Composable
 private fun LanguageSection() {
     val manager = LocalContext.current.getSystemService(LocaleManager::class.java)
@@ -128,7 +128,7 @@ private fun LanguageSection() {
     Segmented(listOf(tr(R.string.system), "English", "Türkçe"), selected) { manager.applicationLocales = LocaleList.forLanguageTags(tags[it]) }
 }
 
-/** Engel ekranında görünen mesaj ve "bunun yerine" uygulamaları. */
+/** The message and the "do this instead" apps shown on the block screen. */
 @Composable
 fun BlockScreenSettings(state: OdakState, onBack: () -> Unit) {
     val app = OdakApp.instance

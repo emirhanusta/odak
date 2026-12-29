@@ -103,7 +103,7 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
             SectionTabs(StatsSection.entries.map { it.label }, section.ordinal) { section = StatsSection.entries[it] }
             Segmented(Period.entries.map { it.label }, period.ordinal) { period = Period.entries[it] }
         }
-        // Her bölüm kendi başından başlar.
+        // Every section starts at its own top.
         key(section) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
@@ -222,7 +222,7 @@ private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Uni
     }
 }
 
-/** "Tümünü göster"e dokunmadan listelenen uygulama sayısı. */
+/** Number of apps listed without tapping "Show all". */
 private const val TOP_APPS = 8
 
 private fun perDay(r: StatsReport) = if (r.period == Period.DAY) "" else tr(R.string.day_2)
@@ -243,7 +243,7 @@ private fun TotalCard(r: StatsReport) {
     }
 }
 
-/** Yüklemeden önceki günlük ortalama ile sonrası; seçili dönemden bağımsızdır. */
+/** Daily average before the install and after it; independent of the selected period. */
 @Composable
 private fun SinceInstallCard(s: SinceInstall) {
     OdakCard {

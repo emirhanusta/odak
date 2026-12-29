@@ -24,9 +24,9 @@ import java.net.InetSocketAddress
 import java.util.concurrent.Executors
 
 /**
- * Yerel DNS filtresi. VPN yalnızca sahte bir DNS sunucusunun (10.111.222.2) adresini yönlendirir,
- * yani telefonun diğer trafiği VPN'e hiç girmez. Gelen DNS sorgusu engelli bir alan adı içinse
- * NXDOMAIN ("böyle bir alan adı yok") yanıtı döner, değilse sorgu gerçek DNS sunucusuna iletilir.
+ * Local DNS filter. The VPN only routes the address of a fake DNS server (10.111.222.2),
+ * so the rest of the phone's traffic never enters it. If a DNS query is for a blocked domain,
+ * the reply is NXDOMAIN ("no such domain"); otherwise the query is forwarded to the real DNS server.
  */
 class DnsVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
@@ -88,7 +88,7 @@ class DnsVpnService : VpnService() {
         val now = System.currentTimeMillis()
         val reply: ByteArray? = if (q.name != null && Rules.domainBlocked(s, q.name, now)) {
             val site = s.blockedSites.firstOrNull { q.name == it || q.name.endsWith(".$it") } ?: q.name
-            // Tarayıcılar aynı adı art arda sorar; bir siteyi 30 sn'de en fazla bir deneme say.
+            // Browsers ask for the same name repeatedly; count a site as at most one attempt per 30 s.
             val last = lastAttempt[site] ?: 0L
             if (now - last > 30_000) {
                 lastAttempt[site] = now
@@ -118,7 +118,7 @@ class DnsVpnService : VpnService() {
                     return resp.copyOf(p.length)
                 }
             } catch (e: Exception) {
-                Log.d(TAG, "upstream $upstream başarısız: ${e.message}")
+                Log.d(TAG, "upstream $upstream failed: ${e.message}")
             }
         }
         return null
@@ -178,7 +178,7 @@ class DnsVpnService : VpnService() {
             context.startService(Intent(context, DnsVpnService::class.java).setAction(ACTION_STOP))
         }
 
-        /** Filtre açık olmalıysa ve izin hâlâ varsa yeniden başlatır. */
+        /** Restarts the filter if it should be on and the permission is still granted. */
         fun ensureRunning(context: Context) {
             val s = OdakApp.instance.store.current
             if (s.siteFilterEnabled && !running && prepare(context) == null) {

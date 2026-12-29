@@ -16,8 +16,8 @@ import dev.odak.tr
 import dev.odak.ui.theme.C
 
 /**
- * Engelli akışın üstünü kapatan perde. Erişilebilirlik penceresi olduğu için ayrı izin istemez;
- * sekmeler ve alt menü açıkta kalır, akışa dokunulamaz.
+ * The curtain that covers a blocked feed. It is an accessibility window, so it needs no extra permission;
+ * the tabs and the bottom bar stay uncovered, the feed cannot be touched.
  */
 class FeedCurtain(private val service: AccessibilityService) {
     private val windows = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -34,7 +34,7 @@ class FeedCurtain(private val service: AccessibilityService) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setBackgroundColor(C.Bg.toArgb())
-            // Kendi penceremiz erişilebilirlik olayı üretip öndeki uygulama sanılmasın.
+            // Our own window must not produce accessibility events and be taken for the app in front.
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             addView(line(title, 18f, C.Text.toArgb()))
             addView(line(tr(R.string.switching_to_following), 14f, C.Muted.toArgb()))
@@ -76,7 +76,7 @@ class FeedCurtain(private val service: AccessibilityService) {
     private fun dp(v: Int) = (v * service.resources.displayMetrics.density).toInt()
 
     private companion object {
-        /** X'in alt menüsünün yüksekliği. */
+        /** Height of X's bottom bar. */
         const val BOTTOM_BAR_DP = 56
     }
 }

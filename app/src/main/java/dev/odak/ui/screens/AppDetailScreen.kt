@@ -91,7 +91,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
                 Text(report?.category ?: "", fontSize = 13.sp, color = C.Muted)
             }
         }
-        // Odak engellenemez; ona kural da konmaz.
+        // Odak cannot be blocked, so it gets no rule either.
         if (!app.catalog.isOdak(pkg)) ListCard {
             val blocked = pkg in state.blockedApps
             val limit = state.limits[pkg]
@@ -109,7 +109,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
             return@Column
         }
 
-        // Toplam ve çubuklar
+        // Total and bars
         TintedCard(changeColor(r.change), strong = true, radius = 24.dp, padding = 20.dp) {
             Text(if (r.period == Period.DAY) tr(R.string.today) else tr(R.string.daily_average), fontSize = 13.sp, color = C.Text2)
             Column {

@@ -11,8 +11,8 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * Uygulamanın tüm ayarları tek bir JSON dosyasında tutulur. Veri küçük olduğu için
- * veritabanı yerine bellekte bir StateFlow ve her değişiklikte dosyaya yazma yeterli.
+ * All settings of the app are kept in a single JSON file. The data is small, so instead of a database
+ * a StateFlow in memory and a file write on every change are enough.
  */
 class Store(context: Context) {
     private val file = File(context.filesDir, "state.json")
@@ -32,7 +32,7 @@ class Store(context: Context) {
         val day = dayKey(now)
         val today = s.attempts[day].orEmpty()
         val updated = s.attempts + (day to (today + (key to (today[key] ?: 0) + 1)))
-        // 40 günden eski kayıtları at
+        // Drop records older than 40 days
         val cutoff = LocalDate.now().minusDays(40).toString()
         s.copy(attempts = updated.filterKeys { it >= cutoff })
     }
@@ -52,7 +52,7 @@ class Store(context: Context) {
     }
 
     companion object {
-        /** 0.7.2 ve öncesi hazır mesajı da kaydederdi; dil değişince değişsin diye boş sayılır. */
+        /** 0.7.2 and older also saved the default message; it counts as empty so that it follows the language. */
         private const val OLD_DEFAULT_MESSAGE = "Bir nefes al. Buraya neden geldin?"
 
         fun dayKey(millis: Long): String =
@@ -105,7 +105,7 @@ class Store(context: Context) {
             fun JSONObject?.longMap(): Map<String, Long> =
                 if (this == null) emptyMap() else keys().asSequence().associateWith { getLong(it) }
 
-            // 0.6.3 ve öncesinde ayrım listenin tamamı için tek anahtardı: kapalıysa hepsi odak listesine taşınır.
+            // In 0.6.3 and older the split was one switch for the whole list: if it was off, everything moves to the focus list.
             fun focusOnly(key: String, oldFlag: String, vararg lists: String): Set<String> = when {
                 o.has(key) -> o.optJSONArray(key).strings().toSet()
                 o.optBoolean(oldFlag, true) -> emptySet()
@@ -142,7 +142,7 @@ class Store(context: Context) {
                 unlockRequestAt = if (o.has("unlockRequestAt")) o.getLong("unlockRequestAt") else null,
                 strictPausedUntil = o.optLong("strictPausedUntil"),
                 siteFilterEnabled = o.optBoolean("siteFilterEnabled"),
-                // Bu sürümde sunulmayan bir akış açık görünüp sayılmasın.
+                // A feed that this edition does not offer must not look enabled or be counted.
                 shortsBlocked = o.optJSONArray("shortsBlocked").strings().filter { ShortForm.byKey(it) != null }.toSet(),
                 focusApps = focusOnly("focusApps", "appsAlways", "blockedApps"),
                 focusSites = focusOnly("focusSites", "sitesAlways", "blockedSites", "keywords"),

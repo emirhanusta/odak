@@ -51,7 +51,7 @@ import dev.odak.ui.theme.C
 import dev.odak.ui.theme.OdakTheme
 import kotlinx.coroutines.delay
 
-/** Engelli bir uygulama ya da site açıldığında gösterilen tam ekran. */
+/** The full screen shown when a blocked app or site is opened. */
 class BlockActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,7 +77,7 @@ class BlockActivity : ComponentActivity() {
         }
     }
 
-    /** Önerilen uygulamayı açar ve engel ekranını kapatır. */
+    /** Opens the suggested app and closes the block screen. */
     private fun openApp(target: String) {
         val launch = packageManager.getLaunchIntentForPackage(target) ?: return
         startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -88,7 +88,7 @@ class BlockActivity : ComponentActivity() {
         if (!dev.odak.service.BlockerAccessibilityService.pressHome()) {
             startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        // Önce ana ekran öne gelsin, sonra kapan; hemen kapanınca alttaki engelli uygulama geri geliyordu.
+        // Let the home screen come forward first, then close; closing at once brought back the blocked app below.
         window.decorView.postDelayed({ finish() }, 400)
     }
 
@@ -130,7 +130,7 @@ internal fun BlockScreen(
 
     Column(
         Modifier.fillMaxSize().background(Color(0xFF0B0D12))
-            // Simgenin arkasından yayılan hafif turuncu ışık.
+            // Soft orange light spreading from behind the icon.
             .drawBehind {
                 val center = Offset(size.width / 2, size.height * 0.16f)
                 drawCircle(Brush.radialGradient(listOf(C.Amber.copy(alpha = 0.22f), Color.Transparent), center, size.width * 0.75f), size.width * 0.75f, center)
@@ -152,7 +152,7 @@ internal fun BlockScreen(
             ) { Icon(Icons.Outlined.Lock, null, tint = Color(0xFF0B0D12), modifier = Modifier.size(18.dp)) }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Site adı tetikleyici olabilir: yıldızla gizle.
+            // The name of the site can be a trigger: hide it with stars.
             val shown = if (site != null && state.hideSiteNames) maskName(label) else label
             Text(tr(R.string.is_blocked_right_now_2, shown), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
             val untilText = if (until > now) {

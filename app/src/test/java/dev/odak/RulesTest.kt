@@ -20,7 +20,7 @@ class RulesTest {
     private fun at(y: Int, mo: Int, d: Int, h: Int, mi: Int) =
         LocalDateTime.of(y, mo, d, h, mi).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    // 2026-12-07 bir pazartesi
+    // 2026-12-07 is a Monday
     private val work = Schedule(name = "İş", startMin = 9 * 60, endMin = 18 * 60, days = 0b0011111)
     private val sleep = Schedule(name = "Uyku", startMin = 23 * 60, endMin = 7 * 60, days = 0b0011111)
 
@@ -34,11 +34,11 @@ class RulesTest {
     }
 
     @Test fun overnightScheduleSpansMidnight() {
-        // Cuma 23:30 -> cumartesi 07:00'ye kadar
+        // Friday 23:30 -> until Saturday 07:00
         assertEquals(at(2026, 12, 12, 7, 0), Rules.scheduleActiveUntil(sleep, at(2026, 12, 11, 23, 30)))
-        // Cumartesi 02:00: cuma gecesinin devamı
+        // Saturday 02:00: the rest of Friday night
         assertEquals(at(2026, 12, 12, 7, 0), Rules.scheduleActiveUntil(sleep, at(2026, 12, 12, 2, 0)))
-        // Pazartesi 02:00: pazar gecesi seçili değil
+        // Monday 02:00: Sunday night is not selected
         assertNull(Rules.scheduleActiveUntil(sleep, at(2026, 12, 7, 2, 0)))
     }
 

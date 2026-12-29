@@ -69,10 +69,10 @@ import dev.odak.ui.theme.C
 import kotlinx.coroutines.delay
 import dev.odak.ui.toast
 
-/** İki ayrı engel listesi: her zaman geçerli olanlar ve yalnızca odak sırasında geçerli olanlar. */
+/** Two separate block lists: those that always apply and those that apply only during focus. */
 @Composable
 fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: Boolean) -> Unit, onSchedules: () -> Unit) {
-    // Sekme yalnızca hangi listeye bakıldığını seçer; dokunmak hiçbir engeli değiştirmez.
+    // The tab only picks which list is shown; tapping it changes no block.
     var focusOnly by rememberSaveable { mutableStateOf(false) }
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(15_000); value = System.currentTimeMillis() } }
     Column(
@@ -90,7 +90,7 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: B
     }
 }
 
-/** Odak listesinin şu an çalışıp çalışmadığı ve onu kendiliğinden açan programlar. */
+/** Whether the focus list is active right now, and the schedules that turn it on by themselves. */
 @Composable
 private fun FocusHeader(state: OdakState, now: Long, onSchedules: () -> Unit) {
     val until = Rules.blockEndsAt(state, now)
@@ -103,7 +103,7 @@ private fun FocusHeader(state: OdakState, now: Long, onSchedules: () -> Unit) {
     )
 }
 
-/** Listenin ne zaman geçerli olduğunu söyleyen kart; renkliyse engel şu an çalışıyor. */
+/** The card that says when the list applies; if it is coloured, the block is active right now. */
 @Composable
 private fun ListHeader(icon: ImageVector, color: Color?, title: String, text: String? = null, onClick: (() -> Unit)? = null) {
     TintedCard(color, strong = color != null, onClick = onClick) {
@@ -118,7 +118,7 @@ private fun ListHeader(icon: ImageVector, color: Color?, title: String, text: St
     }
 }
 
-/** Engellenen bir uygulamanın gerçek durumu: engel şu an çalışmıyorsa "engelli" demez. */
+/** The real state of a blocked app: it does not say "blocked" while the block is not active. */
 internal fun blockedLabel(state: OdakState, pkg: String, now: Long): String {
     if (state.appAlwaysBlocked(pkg)) return tr(R.string.always_blocked)
     val until = Rules.blockEndsAt(state, now)
@@ -148,7 +148,7 @@ private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, onApps:
         }
         AddRow(if (pkgs.isEmpty()) tr(R.string.choose_apps_to_block) else tr(R.string.add_an_app), onApps)
     }
-    // Limit iki listeden de bağımsızdır: uygulama limit dolana kadar açılır.
+    // The limit is independent of both lists: the app opens until the limit is used up.
     if (limited.isNotEmpty()) {
         SectionTitle(tr(R.string.with_a_limit_only), color = C.Amber)
         ListCard {
@@ -170,7 +170,7 @@ private fun SitesSection(state: OdakState, focusOnly: Boolean, requestVpn: () ->
     var draft by rememberSaveable { mutableStateOf("") }
     var removing by remember { mutableStateOf<String?>(null) }
 
-    // Alan adı gibi görünen site, geri kalan her şey kelime olarak eklenir.
+    // Text that looks like a domain is added as a site, everything else as a word.
     fun add() {
         if (draft.trim().length < 2) { context.toast(tr(R.string.enter_a_site_or_a_word)); return }
         val name = app.actions.addName(draft, focusOnly)
@@ -232,7 +232,7 @@ private fun NameChip(name: String, hidden: Boolean, onClick: () -> Unit) {
         Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(C.Surface2).clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Ad tetikleyici olabilir: varsayılan olarak yıldızla gizli.
+        // The name can be a trigger: hidden with stars by default.
         Text(if (hidden) maskName(name) else name, fontSize = 14.sp, color = C.Text2)
     }
 }
@@ -259,7 +259,7 @@ private fun FeedsSection(state: OdakState, focusOnly: Boolean) {
     }
 }
 
-/** Öteki listede olan bir öğenin açıklaması. */
+/** Description of an item that is on the other list. */
 internal fun otherList(focusOnly: Boolean) = if (focusOnly) tr(R.string.already_always_blocked) else tr(R.string.now_only_during_focus)
 
 @Composable

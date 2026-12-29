@@ -42,7 +42,7 @@ import dev.odak.ui.Segmented
 import dev.odak.ui.lockedToast
 import dev.odak.ui.theme.C
 
-/** Bir uygulamanın bütün kuralları tek yerde: tamamen engelle ya da limit koy. */
+/** All rules of an app in one place: block it completely or set a limit. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppRuleSheet(pkg: String, state: OdakState, onDismiss: () -> Unit) {
@@ -60,7 +60,7 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     val old = state.limits[pkg] ?: AppLimit(pkg)
-    // 0: engel yok, 1: odak sırasında, 2: her zaman
+    // 0: no block, 1: during focus, 2: always
     val oldMode = when { state.appAlwaysBlocked(pkg) -> 2; pkg in state.blockedApps -> 1; else -> 0 }
     var mode by remember(pkg) { mutableIntStateOf(oldMode) }
     var minutes by remember(pkg) { mutableIntStateOf(old.minutes) }
@@ -100,7 +100,7 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
                 fontSize = 13.sp, color = C.Muted,
             )
         }
-        // Her zaman engelli bir uygulamada limitin etkisi olmaz; kafa karıştırmasın.
+        // A limit has no effect on an app that is always blocked; do not confuse people with it.
         if (mode != 2) {
             LimitPicker(tr(R.string.time_per_day), tr(R.string.min_2), listOf(10, 15, 20, 30, 45, 60, 90, 120), minutes) { minutes = it }
             LimitPicker(tr(R.string.opens_per_day), tr(R.string.times), listOf(3, 5, 10, 15, 20, 30), opens) { opens = it }
@@ -113,7 +113,7 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
 @Composable
 private fun LimitPicker(title: String, unit: String, presets: List<Int>, value: Int, onChange: (Int) -> Unit) {
     var custom by remember { mutableStateOf(false) }
-    // Elle girilmiş bir değer de seçenekler arasında görünsün.
+    // A value entered by hand should show up among the options too.
     val options = if (value > 0 && value !in presets) (presets + value).sorted() else presets
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)

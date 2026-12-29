@@ -43,14 +43,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-/** Bütün uygulamalar: anahtar engeller, satıra dokunmak limit panelini açar. */
+/** All apps: the switch blocks, tapping the row opens the limit panel. */
 @Composable
 fun AppListScreen(state: OdakState, focusOnly: Boolean, onBack: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var ruleFor by rememberSaveable { mutableStateOf<String?>(null) }
-    // Sıralama açılışta belirlenir; anahtara basınca satırlar yer değiştirmesin.
+    // The order is fixed when the page opens; rows must not jump when a switch is tapped.
     val apps by produceState<List<Pair<AppInfo, Long>>?>(null) {
         value = withContext(Dispatchers.IO) {
             val today = LocalDate.now()

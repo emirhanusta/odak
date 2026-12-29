@@ -15,7 +15,7 @@ import dev.odak.core.UsageToday
 import dev.odak.data.Store
 import dev.odak.ui.MainActivity
 
-/** Odak'ın bildirimleri: arka planda açık kalma bildirimi ve günlük limit uyarıları. */
+/** Odak's notifications: the one that keeps it running in the background, and the daily limit warnings. */
 object Notices {
     const val GUARD_ID = 2
     private const val GUARD_CHANNEL = "guard"
@@ -37,8 +37,8 @@ object Notices {
     }
 
     /**
-     * Limitli bir uygulamanın bugünkü süresi ya da açılış sayısı limitin %50'sini veya %90'ını geçtiyse
-     * günde bir kez (eşik başına) bildirim gönderir.
+     * Sends a notification once a day (per threshold) when today's time or opens of an app with a limit
+     * have passed 50% or 90% of the limit.
      */
     fun checkLimit(context: Context, pkg: String, usage: UsageToday) {
         val limit = OdakApp.instance.store.current.limits[pkg] ?: return
@@ -48,14 +48,14 @@ object Notices {
         val opensPct = if (limit.opens > 0) opens * 100 / limit.opens else 0
         val pct = maxOf(timePct, opensPct)
         val threshold = THRESHOLDS.firstOrNull { pct >= it } ?: return
-        if (pct >= 100) return // limit doldu; engel ekranı zaten gösterilecek
+        if (pct >= 100) return // the limit is used up; the block screen will be shown anyway
 
         val prefs = context.getSharedPreferences("limit_alerts", Context.MODE_PRIVATE)
         val day = Store.dayKey(System.currentTimeMillis())
         val key = "$day|$pkg"
         if (prefs.getInt(key, 0) >= threshold) return
         prefs.edit().apply {
-            // Eski günlerin kayıtlarını temizle
+            // Clear the records of old days
             prefs.all.keys.filterNot { it.startsWith(day) }.forEach { remove(it) }
             putInt(key, threshold)
         }.apply()

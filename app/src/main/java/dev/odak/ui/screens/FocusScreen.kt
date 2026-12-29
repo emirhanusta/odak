@@ -94,7 +94,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
         }
 
         if (f == null) {
-            // Oturum bitti
+            // The session is over
             val done = last?.completed == true
             TintedCard(if (done) C.Mint else C.Lilac, strong = true, radius = 24.dp, padding = 20.dp) {
                 IconTile(if (done) Icons.Outlined.CheckCircle else Icons.Outlined.Schedule, if (done) C.Mint else C.Lilac, 52.dp)
@@ -123,7 +123,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
                     val inset = stroke / 2
                     val arcSize = Size(size.width - stroke, size.height - stroke)
                     drawArc(C.Surface2, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                    // Halkanın içinden dışa yayılan hafif ışık.
+                    // Soft light spreading outwards from inside the ring.
                     drawCircle(Brush.radialGradient(listOf(C.Mint.copy(alpha = 0.16f), Color.Transparent)))
                     rotate(-90f) {
                         drawArc(Brush.sweepGradient(0f to C.Mint.copy(alpha = 0.55f), 0.94f to C.Mint, 1f to C.Mint.copy(alpha = 0.55f)), 0f, 360f * (1f - progress), false,

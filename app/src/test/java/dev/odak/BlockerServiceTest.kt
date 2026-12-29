@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** Engelli uygulama öne gelince servis engel ekranını açıyor mu? */
+/** Does the service open the block screen when a blocked app comes to the front? */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
 class BlockerServiceTest {

@@ -19,9 +19,9 @@ import dev.odak.data.BlockReason
 import dev.odak.ui.BlockActivity
 
 /**
- * Ön plana gelen uygulamayı izler; engelliyse üstüne engelleme ekranını açar.
- * Sıkı mod açıkken Odak'ın ayar ve kaldırma ekranlarını da kapatır. Ekrandaki içerik hiçbir
- * yere gönderilmez; yalnızca paket adı, tarayıcı adres çubuğu ve ayar ekranındaki başlıklar okunur.
+ * Watches the app that comes to the foreground and opens the block screen over it if it is blocked.
+ * While strict mode is on, it also closes Odak's settings and uninstall screens. Nothing on the screen is
+ * sent anywhere; only the package name, the browser address bar, feed names and settings titles are read.
  */
 class BlockerAccessibilityService : AccessibilityService() {
     private val app get() = OdakApp.instance
@@ -54,13 +54,13 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     private var savedOn: java.time.LocalDate? = null
 
-    /** Günde bir kez, biten günlerin kullanım özetini saklar. */
+    /** Saves the usage summary of finished days, once a day. */
     private fun saveFinishedDays() {
         val today = java.time.LocalDate.now()
         if (savedOn == today || !Permissions.usageAccess(this)) return
         savedOn = today
         kotlin.concurrent.thread(name = "odak-summaries") {
-            // Kayıt engellemeyi asla durdurmasın; Özet açılınca yeniden denenir.
+            // Saving must never stop the blocking; it is retried when Summary opens.
             runCatching { app.summaries.saveFinishedDays() }
         }
     }
@@ -71,7 +71,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         instance = this
         ignored = UsageReader.ignoredPackages(this)
         keyboards = getSystemService(InputMethodManager::class.java).enabledInputMethodList.map { it.packageName }.toSet()
-        // Ön plan servisi olunca telefonun bellek yöneticisi (ör. ColorOS) Odak'ı arka planda kapatmaz.
+        // As a foreground service, Odak is not closed in the background by the phone's memory manager (e.g. ColorOS).
         try {
             if (android.os.Build.VERSION.SDK_INT >= 34) {
                 startForeground(Notices.GUARD_ID, Notices.guard(this), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -97,7 +97,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName) {
-            // Engel ekranı (veya Odak) öndeyken arkada yüklenmeye devam eden uygulamanın olayları yeni deneme sayılmasın.
+            // While the block screen (or Odak) is in front, events of an app still loading behind it are not a new attempt.
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                 currentPkg = pkg
                 feeds.stop()
@@ -124,7 +124,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             if (forms.isNotEmpty()) lastShortsCheckAt = now
             for (sf in forms) {
                 if (Rules.shortsBlocked(s, sf, now)) checkShorts(pkg, sf, now)
-                if (now - lastShortsBackAt <= 1200) break // bu turda zaten bir işlem yapıldı
+                if (now - lastShortsBackAt <= 1200) break // this round has already acted
             }
         }
 
@@ -152,13 +152,13 @@ class BlockerAccessibilityService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         val ids = BROWSER_URL_BARS[pkg] ?: return
         val node = ids.firstNotNullOfOrNull { id -> root.findAccessibilityNodeInfosByViewId(id).firstOrNull() } ?: return
-        if (node.isFocused) return // kullanıcı hâlâ yazıyor
+        if (node.isFocused) return // the user is still typing
         val text = node.text?.toString() ?: return
         val match = Rules.urlBlocked(app.store.current, text, System.currentTimeMillis()) ?: return
         block(pkg, null, site = match)
     }
 
-    /** Kısa video oynatıcısı ekrandaysa geri tuşuyla çıkar; uygulamanın geri kalanı açık kalır. */
+    /** Leaves the short video player with the back button if it is on screen; the rest of the app stays open. */
     private fun checkShorts(pkg: String, sf: ShortForm, now: Long) {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
@@ -171,7 +171,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         feedBlocked(sf, tr(R.string.is_blocked, sf.title))
     }
 
-    /** Denemeyi kaydeder ve kısa bir bildirim gösterir; art arda gelenler tek deneme sayılır. */
+    /** Records the attempt and shows a short notice; attempts in quick succession count as one. */
     private fun feedBlocked(sf: ShortForm, message: String) {
         val now = System.currentTimeMillis()
         if (now - lastShortsNoticeAt <= 4000) return
@@ -188,9 +188,9 @@ class BlockerAccessibilityService : AccessibilityService() {
         lastBlockAt = now
         lastBlockKey = key
         if (!sameAttempt) app.store.recordAttempt(key, now)
-        // Önce Ana ekrana basmıyoruz: Android, Ana ekran tuşundan sonraki ~5 sn içinde arka plandan
-        // açılan ekranları engeller ve engel ekranı hiç görünmez. Engel ekranı uygulamanın üstünü kapatır.
-        // Tarayıcıda engelli sayfadan bir geri git; yoksa tarayıcı her açılışta aynı sayfada kalıp yeniden engellenir.
+        // We do not press Home first: for ~5 s after the Home button Android stops screens from being opened
+        // in the background, and the block screen would never appear. The block screen covers the app.
+        // In a browser, go back from the blocked page; otherwise the browser reopens on it and is blocked every time.
         if (site != null) performGlobalAction(GLOBAL_ACTION_BACK)
         val s = app.store.current
         val intent = Intent(this, BlockActivity::class.java)
@@ -206,7 +206,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
             performGlobalAction(GLOBAL_ACTION_HOME)
         }
-        // Yedek: engel ekranı bir sebeple açılmadıysa uygulama hâlâ öndeyse ana ekrana at.
+        // Fallback: if the block screen did not open and the app is still in front, go to the home screen.
         handler.postDelayed({
             val top = rootInActiveWindow?.packageName?.toString()
             if (top == pkg && top != packageName) performGlobalAction(GLOBAL_ACTION_HOME)
@@ -214,7 +214,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         currentPkg = null
     }
 
-    /** Sıkı modda Odak'ı kapatmaya, kaldırmaya veya saati değiştirmeye giden ekranları geri iter. */
+    /** In strict mode, pushes back the screens that lead to turning off or removing Odak or changing the clock. */
     private fun guard(pkg: String) {
         val root = rootInActiveWindow ?: return
         val strict = app.store.current.strict
@@ -244,7 +244,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: BlockerAccessibilityService? = null
 
-        /** Gerçek Ana ekran tuşu; engel ekranından çıkarken alttaki uygulamaya dönülmesini önler. */
+        /** The real Home button; keeps the block screen from returning to the app below when it closes. */
         fun pressHome(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_HOME) ?: false
 
         private val INSTALLERS = setOf(

@@ -41,11 +41,11 @@ import dev.odak.tr
 import dev.odak.ui.theme.C
 
 /*
- * Sayfaların ortak görsel dili. Renklerin anlamı her yerde aynıdır: yeşil iyi ya da açık, turuncu dikkat,
- * mor bilgi. Vurgulu ([TintedCard] strong) kart sayfa başına bir tanedir; listeler [ListCard] ile sade kalır.
+ * The shared visual language of the pages. Colours mean the same everywhere: green is good or on, orange is
+ * attention, purple is information. One highlighted ([TintedCard] strong) card per page; lists stay plain with [ListCard].
  */
 
-/** Sol üstten hafifçe renklenen, ince çerçeveli kart. [color] null ise renksizdir. */
+/** Card with a thin border and a light tint from the top left. Without a tint if [color] is null. */
 @Composable
 fun TintedCard(
     color: Color?, strong: Boolean = false, radius: Dp = 20.dp, padding: Dp = 16.dp, spacing: Dp = 14.dp,
@@ -65,7 +65,7 @@ fun TintedCard(
     )
 }
 
-/** Kart ve satır başlarındaki renkli zeminli simge. */
+/** Icon on a coloured tile, at the start of cards and rows. */
 @Composable
 fun IconTile(icon: ImageVector, color: Color, size: Dp = 42.dp) {
     Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -73,16 +73,16 @@ fun IconTile(icon: ImageVector, color: Color, size: Dp = 42.dp) {
     }
 }
 
-/** Artış turuncu, azalış yeşil; karşılaştırma yoksa mor. */
+/** Orange for an increase, green for a decrease, purple if there is nothing to compare. */
 fun changeColor(change: Int?): Color = if (change == null) C.Lilac else if (change <= 0) C.Mint else C.Amber
 
-/** Yatay çubukların dolgusu. */
+/** Fill of the horizontal bars. */
 fun barBrush(color: Color) = Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color))
 
-/** Dikey çubukların dolgusu. */
+/** Fill of the vertical bars. */
 fun columnBrush(color: Color) = Brush.verticalGradient(listOf(color, color.copy(alpha = 0.55f)))
 
-/** Sayfa açılırken grafiklerin 0'dan dolması için 0..1. */
+/** 0..1, so the charts fill up from 0 when a page opens. */
 @Composable
 fun grow(): Float {
     val a = remember { Animatable(0f) }
@@ -90,7 +90,7 @@ fun grow(): Float {
     return a.value
 }
 
-/** Önceki dönem ile şimdiki, aynı ölçekte iki çubuk. */
+/** The previous period and this one, as two bars on the same scale. */
 @Composable
 fun CompareBars(
     before: Long, now: Long, beforeText: String, nowText: String, color: Color,
@@ -113,7 +113,7 @@ fun CompareBars(
     }
 }
 
-/** 24 saatin dağılımı; en yoğun saat tam renkte. */
+/** Spread over 24 hours; the busiest hour is in full colour. */
 @Composable
 fun HourBars(values: List<Long>, peak: Int, color: Color, height: Dp = 52.dp) {
     val max = values.max().coerceAtLeast(1)

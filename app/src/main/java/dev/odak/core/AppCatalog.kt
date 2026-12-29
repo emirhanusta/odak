@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class AppInfo(val pkg: String, val label: String, val category: String)
 
-/** Yüklü uygulamaların adı, ikonu ve kategorisi. */
+/** Name, icon and category of the installed apps. */
 class AppCatalog(private val context: Context) {
     private val pm = context.packageManager
     private val labels = ConcurrentHashMap<String, String>()
@@ -66,7 +66,7 @@ class AppCatalog(private val context: Context) {
     }
 
     companion object {
-        /** Engel ekranında da net görünecek kadar büyük. */
+        /** Large enough to look sharp on the block screen too. */
         private const val ICON_PX = 192
 
         private val COMMUNICATION = setOf(

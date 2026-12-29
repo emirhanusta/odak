@@ -29,7 +29,7 @@ object Permissions {
         context.getSystemService(DevicePolicyManager::class.java)
             .isAdminActive(ComponentName(context, OdakAdminReceiver::class.java))
 
-    /** Özel DNS "belirli bir ad" moduna alınmışsa site filtresi atlatılır. */
+    /** If Private DNS is set to a specific host name, the site filter is bypassed. */
     fun privateDnsStrict(context: Context): Boolean =
         Settings.Global.getString(context.contentResolver, "private_dns_mode") == "hostname"
 }

@@ -70,7 +70,7 @@ import dev.odak.appLocale
 
 private data class TodayUsage(val day: DaySummary, val change: Int?, val yesterdayMs: Long)
 
-/** Ana sayfa: engeller açık mı, bugün ne kadar kullandım, odaklanmaya başla. */
+/** Home page: are the blocks on, how much have I used today, start focusing. */
 @Composable
 fun TodayScreen(
     state: OdakState,
@@ -107,7 +107,7 @@ fun TodayScreen(
                 Text(LocalDate.now().format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(appLocale, "dMMMMEEEE"), appLocale)), fontSize = 13.sp, color = C.Muted)
                 Text(tr(R.string.today), style = MaterialTheme.typography.headlineMedium)
             }
-            // Kapalıyken de görünür ki özellik Ayarlar'da saklı kalmasın.
+            // Shown while it is off too, so the feature does not stay hidden in Settings.
             val strict = state.strict.enabled
             val tint = if (strict) C.Mint else C.Muted
             Row(
@@ -142,7 +142,7 @@ fun TodayScreen(
         FocusCard(state, now, onFocus)
         UsageCard(usage, onStats)
 
-        // Limitli uygulamalarda ne kadar kaldığı. Her zaman engelli olanda limitin etkisi yok.
+        // How much is left in apps with a limit. A limit has no effect on an app that is always blocked.
         val limits = state.limits.values.filter { (it.minutes > 0 || it.opens > 0) && !state.appAlwaysBlocked(it.pkg) }
         val day = usage?.day
         if (limits.isNotEmpty() && day != null) {
@@ -159,12 +159,12 @@ fun TodayScreen(
 private val NO_BLOCKS get() = tr(R.string.no_blocks_yet)
 private val WAITING get() = tr(R.string.blocks_are_waiting)
 
-/** Koruma durumunun başlığı ve açıklaması. */
+/** Title and description of the protection state. */
 private fun protection(state: OdakState, now: Long): Pair<String, String> {
     if (state.blockedApps.isEmpty() && state.blockedSites.isEmpty() && state.keywords.isEmpty() && state.shortsBlocked.isEmpty()) {
         return NO_BLOCKS to tr(R.string.tap_to_choose_apps_or_sites)
     }
-    // Yalnızca şu an gerçekten çalışan engeller sayılır.
+    // Only blocks that are really active right now count.
     val all = Rules.blockingActive(state, now)
     val apps = state.blockedApps.count { all || it !in state.focusApps }
     val sites = (state.blockedSites + state.keywords).count { all || it !in state.focusSites }
@@ -256,7 +256,7 @@ private fun LimitProgress(l: AppLimit, day: DaySummary, onClick: () -> Unit) {
     val used = day.apps[l.pkg]
     val min = ((used?.ms ?: 0L) / 60_000).toInt()
     val opens = used?.opens ?: 0
-    // İki limit de varsa dolmaya daha yakın olan gösterilir.
+    // If both limits are set, the one closer to running out is shown.
     val time = if (l.minutes > 0) min.toFloat() / l.minutes else -1f
     val count = if (l.opens > 0) opens.toFloat() / l.opens else -1f
     val f = maxOf(time, count)

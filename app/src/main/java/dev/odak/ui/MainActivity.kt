@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Ekrana dönüldüğünde artan sayaç; izin durumlarını yeniden okumak için. */
+/** A counter that goes up on every return to the screen, to read the permission states again. */
 @Composable
 fun rememberResumeTick(): Int {
     var tick by remember { mutableIntStateOf(0) }
@@ -107,12 +107,12 @@ internal fun Root() {
     val state by app.store.state.collectAsStateWithLifecycle()
     val resume = rememberResumeTick()
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
-    /** Uygulama seçme sayfası hangi liste için açıldı? */
+    /** Which list was the app picker opened for? */
     var appsForFocus by rememberSaveable { mutableStateOf(false) }
     var sub by rememberSaveable { mutableStateOf<Sub?>(null) }
     var detail by rememberSaveable { mutableStateOf<Pair<String, Period>?>(null) }
 
-    // Alt sayfadan dönünce sekme bırakıldığı gibi kalsın (seçili bölüm, dönem).
+    // Keep the tab as it was left (section, period) when coming back from a sub-page.
     val tabStates = rememberSaveableStateHolder()
 
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->

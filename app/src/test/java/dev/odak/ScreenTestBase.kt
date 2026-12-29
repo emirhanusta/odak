@@ -55,7 +55,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Sayfaları örnek verilerle çizen testlerin ortak kısmı; resimler [folder] altına yazılır. */
+/** Shared part of the tests that draw the pages with sample data; the images are written to [folder]. */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 abstract class ScreenTestBase {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -91,7 +91,7 @@ abstract class ScreenTestBase {
         }
     }
 
-    /** Örnek kullanım: (uygulama, başlangıç, bitiş). */
+    /** Sample usage: (app, start, end). */
     protected open fun sessions(now: Long, apps: List<String>): List<Triple<String, Long, Long>> = (200 downTo 1).map { h ->
         val t = now - h * 3_600_000L
         Triple(apps[(h * 7) % apps.size], t, t + (5 + h % 20) * 60_000L)
@@ -114,7 +114,7 @@ abstract class ScreenTestBase {
             val s by app.store.state.collectAsState()
             OdakTheme { Box(Modifier.fillMaxSize().background(C.Bg)) { content(s) } }
         }
-        // Kullanım verisi arka planda hesaplanıyor: ekran onu gösterene kadar kare ilerlet.
+        // Usage data is calculated in the background: advance frames until the screen shows it.
         repeat(10) {
             rule.mainClock.advanceTimeBy(100)
             Thread.sleep(50)
@@ -128,6 +128,6 @@ abstract class ScreenTestBase {
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val colors = HashSet<Int>()
         for (y in 0 until bmp.height step 7) for (px in 0 until bmp.width step 7) colors += bmp.getPixel(px, y)
-        assertTrue("$name boş çizildi", colors.size > 5)
+        assertTrue("$name was drawn empty", colors.size > 5)
     }
 }

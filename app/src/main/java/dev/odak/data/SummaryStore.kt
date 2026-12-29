@@ -10,23 +10,23 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Bir günün kullanım özeti. Android olay geçmişini yalnızca birkaç gün tuttuğu için bunları biz saklarız. */
+/** Usage summary of one day. Android keeps the event history for only a few days, so we store these ourselves. */
 data class DaySummary(
     val date: LocalDate,
     val apps: Map<String, AppDay>,
-    /** Saat başına toplam ekran süresi (ms), 24 eleman. */
+    /** Total screen time per hour (ms), 24 items. */
     val hourly: List<Long>,
     val unlocks: Int,
-    /** Günün ilk kullanımının dakikası (04:00 sonrası), yoksa -1. */
+    /** Minute of the first use of the day (after 04:00), or -1. */
     val firstUseMin: Int,
-    /** İlk kullanımdan sonraki 30 dk'da geçen süre (ms). */
+    /** Time spent in the 30 min after the first use (ms). */
     val firstHalfHourMs: Long,
-    /** Son kullanımın dakikası (gece yarısından sonrası 24*60+ olarak), yoksa -1. */
+    /** Minute of the last use (after midnight as 24*60+), or -1. */
     val lastUseMin: Int,
     val longestPkg: String?,
     val longestMs: Long,
     val longestStart: Long,
-    /** Her açılışın "pkg@dakika" kaydı (engel sonrası geri dönme analizi için). */
+    /** A "pkg@minute" record of every open (for the insight about going back after a block). */
     val starts: List<Pair<String, Int>>,
     val version: Int = VERSION,
 ) {
@@ -34,7 +34,7 @@ data class DaySummary(
     val opens: Int get() = apps.values.sumOf { it.opens }
 }
 
-/** Bir uygulamanın bir gündeki kullanımı. [hourly] saat başına ms (24), [longestMs] en uzun kesintisiz oturum. */
+/** Usage of one app on one day. [hourly] is ms per hour (24), [longestMs] the longest uninterrupted session. */
 data class AppDay(val ms: Long, val opens: Int, val hourly: List<Long> = EMPTY_HOURS, val longestMs: Long = 0L)
 
 val EMPTY_HOURS: List<Long> = List(24) { 0L }
@@ -48,7 +48,7 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
 
     private fun startOf(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
 
-    /** [from, to] arasındaki günlerin özetleri; bugün her zaman canlı hesaplanır. */
+    /** Summaries of the days in [from, to]; today is always calculated live. */
     @Synchronized
     fun days(from: LocalDate, to: LocalDate): List<DaySummary> {
         val all = loadAll()
@@ -60,15 +60,15 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
             when {
                 d.isAfter(today) -> Unit
                 d == today -> out += compute(d, System.currentTimeMillis())
-                // v2 öncesinde uygulama başına saatlik veri yok, v3 öncesinde çok ekranlı uygulamalar eksik sayılıyordu;
-                // Android verisi duruyorsa yeniden hesapla.
-                // Boş kayıt, izin yokken hesaplanmış olabilir; o da yeniden denenir.
+                // Before v2 there is no hourly data per app, and before v3 apps with several screens were undercounted;
+                // recalculate if Android still has the data.
+                // An empty record may have been calculated without the permission; that one is retried too.
                 all.containsKey(d) && ((all.getValue(d).version >= VERSION && all.getValue(d).total > 0) || !d.isAfter(today.minusDays(10))) ->
                     out += all.getValue(d)
-                // Android olayları ~10 gün tutar; daha eskisini hesaplamaya çalışmayız.
+                // Android keeps events for ~10 days; we do not try to calculate anything older.
                 d.isAfter(today.minusDays(10)) -> {
                     val fresh = compute(d, startOf(d.plusDays(1)))
-                    // Android o günün bir kısmını silmişse yeni hesap eksik kalır; eldeki kaydı koru.
+                    // If Android has deleted part of that day, the new result is incomplete; keep the record we have.
                     val s = all[d]?.takeIf { it.total > fresh.total }?.copy(version = VERSION) ?: fresh
                     all[d] = s
                     out += s
@@ -81,13 +81,13 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
         return out
     }
 
-    /** Biten günleri kaydeder; Özet açılmasa da Android veriyi silmeden saklanmış olurlar. */
+    /** Saves finished days, so they are kept before Android deletes the data even if Summary is never opened. */
     fun saveFinishedDays() {
         val today = LocalDate.now()
         days(today.minusDays(9), today.minusDays(1))
     }
 
-    /** Kayıt altındaki en eski gün (veri ne kadar geriye gidiyor). */
+    /** The oldest recorded day (how far back the data goes). */
     fun earliest(): LocalDate? = loadAll().keys.minOrNull()
 
     private fun compute(d: LocalDate, end: Long): DaySummary {
@@ -118,7 +118,7 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
             slice.sessions.filter { it.start < until && it.end > f.start }
                 .sumOf { minOf(it.end, until) - maxOf(it.start, f.start) }
         } ?: 0L
-        // Son kullanım: ertesi günün 04:00'üne kadar olan oturumlar bu güne sayılmaz; basitçe günün son oturumu
+        // Last use: sessions until 04:00 of the next day do not count for this day; simply the last session of the day
         val last = slice.sessions.maxByOrNull { it.end }
         val longest = slice.sessions.maxByOrNull { it.millis }
         return DaySummary(

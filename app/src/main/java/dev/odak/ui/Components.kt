@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
 import dev.odak.ui.theme.C
 
-/** Kartların ortak zemini: dolgu ve koyu zeminden ayıran ince çerçeve. */
+/** Shared background of the cards: a fill and a thin border that separates it from the dark page. */
 fun Modifier.panel(radius: Dp, color: Color = C.Surface): Modifier = RoundedCornerShape(radius).let {
     clip(it).background(color).border(1.dp, C.Line, it)
 }
@@ -120,7 +120,7 @@ fun Segmented(options: List<String>, selected: Int, background: Color = C.Surfac
     }
 }
 
-/** Sayfanın bölümleri arasında geçiş; [Segmented] ile karışmasın diye altı çizili yazı olarak çizilir. */
+/** Switches between the sections of a page; drawn as underlined text so it is not confused with [Segmented]. */
 @Composable
 fun SectionTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -198,7 +198,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.Center) }
 }
 
-/** Bölüm başlığı; nokta, bölümün anlamını taşıyan renktedir. */
+/** Section title; the dot has the colour that carries the section's meaning. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, color: Color = C.Lilac, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,14 +247,14 @@ fun Context.lockedToast(what: String = tr(R.string.this_change)) {
 
 fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
-/** Ortalama sayıyı tam sayıya yuvarlar; 0 ile 1 arası "<1" olur. */
+/** Rounds an average count to a whole number; between 0 and 1 it is "<1". */
 fun roundCount(v: Double): String = when {
     v <= 0.0 -> "0"
     v < 0.5 -> "<1"
     else -> kotlin.math.round(v).toLong().toString()
 }
 
-/** Alt sayfaların başlığı: geri düğmesi ve ad. */
+/** Title of a sub-page: back button and name. */
 @Composable
 fun SubHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -266,7 +266,7 @@ fun SubHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope.
     }
 }
 
-/** İçindeki satırları tek kartta toplar. */
+/** Groups the rows inside it in a single card. */
 @Composable
 fun ListCard(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().panel(18.dp), content = content)
@@ -275,7 +275,7 @@ fun ListCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun RowDivider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = C.Line)
 
-/** Liste satırı: solda isteğe bağlı simge, ortada başlık ve açıklama, sağda isteğe bağlı öğe. */
+/** List row: optional icon on the left, title and description in the middle, optional item on the right. */
 @Composable
 fun ListRow(
     title: String,

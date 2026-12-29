@@ -12,7 +12,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-/** Ne zaman neyin engelli olduğuna karar veren saf kurallar. */
+/** Pure rules that decide what is blocked and when. */
 object Rules {
     const val HOUR_MS = 3_600_000L
     const val UNLOCK_WAIT_MS = 10 * 60_000L
@@ -24,10 +24,10 @@ object Rules {
 
     private fun toMillis(t: LocalDateTime): Long = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    /** Pazartesi = 0 */
+    /** Monday = 0 */
     private fun dayIndex(t: LocalDateTime): Int = t.dayOfWeek.value - 1
 
-    /** Program şu an açıksa bitiş anını, değilse null döner. */
+    /** Returns the end time if the schedule is active now, otherwise null. */
     fun scheduleActiveUntil(s: Schedule, now: Long): Long? {
         if (!s.enabled || s.days == 0 || s.startMin == s.endMin) return null
         val t = local(now)
@@ -47,7 +47,7 @@ object Rules {
         }
     }
 
-    /** Bir sonraki başlangıç anı (7 gün içinde), yoksa null. */
+    /** The next start time (within 7 days), or null. */
     fun scheduleNextStart(s: Schedule, now: Long): Long? {
         if (!s.enabled || s.days == 0) return null
         val t = local(now)
@@ -66,11 +66,11 @@ object Rules {
     fun activeSchedules(s: OdakState, now: Long): List<Pair<Schedule, Long>> =
         s.schedules.mapNotNull { sc -> scheduleActiveUntil(sc, now)?.let { sc to it } }
 
-    /** Odak oturumu ya da bir program şu an engellemeyi açıyor mu? */
+    /** Is a focus session or a schedule turning blocking on right now? */
     fun blockingActive(s: OdakState, now: Long): Boolean =
         focusActive(s, now) || activeSchedules(s, now).isNotEmpty()
 
-    /** Sıkı mod şu an kilitleri uyguluyor mu? */
+    /** Is strict mode applying its locks right now? */
     fun strictLocked(s: OdakState, now: Long): Boolean =
         s.strict.enabled && blockingActive(s, now) && now >= s.strictPausedUntil
 
@@ -95,7 +95,7 @@ object Rules {
             return BlockReason(BlockKind.LIMIT_OPENS, tomorrow, limit = limit.opens)
         }
         if (limit.opensPerHour > 0) {
-            // Şu anki açılış hariç son 60 dk'daki açılışlar (şimdiki oturum birkaç sn önce başlamış olabilir).
+            // Opens in the last 60 min, without the current one (the current session may have started a few seconds ago).
             val earlier = usage.startsOf(pkg).filter { it in (now - HOUR_MS)..(now - 5_000) }.sorted()
             if (earlier.size >= limit.opensPerHour) {
                 val until = earlier[earlier.size - limit.opensPerHour] + HOUR_MS
@@ -105,11 +105,11 @@ object Rules {
         return null
     }
 
-    /** Bu kısa video bölümü şu an engelli mi? */
+    /** Is this feed blocked right now? */
     fun shortsBlocked(s: OdakState, sf: ShortForm, now: Long): Boolean =
         sf.key in s.shortsBlocked && (sf.key !in s.focusShorts || blockingActive(s, now))
 
-    /** Verilen site ya da kelimelerden şu an geçerli olanlar. */
+    /** Those of the given sites or words that apply right now. */
     private fun activeNames(s: OdakState, names: List<String>, now: Long): List<String> =
         if (s.focusSites.isEmpty() || blockingActive(s, now)) names else names.filter { it !in s.focusSites }
 
@@ -119,7 +119,7 @@ object Rules {
         return activeNames(s, s.keywords, now).any { it.isNotBlank() && d.contains(it.lowercase()) }
     }
 
-    /** Tarayıcı adres çubuğundaki metin engelli mi? (anahtar kelimeler yoldaki metni de yakalar) */
+    /** Is the text in the browser's address bar blocked? (keywords also match the path) */
     fun urlBlocked(s: OdakState, url: String, now: Long): String? {
         val u = url.lowercase().trim()
         val host = u.removePrefix("https://").removePrefix("http://").substringBefore('/').substringBefore(':')
@@ -145,7 +145,7 @@ object Rules {
     }
 }
 
-/** Kullanıcı eylemleri: sıkı mod kilitlerine uyarak durumu değiştirir. */
+/** User actions: change the state while respecting the locks of strict mode. */
 class Actions(private val store: Store) {
     private val now get() = System.currentTimeMillis()
     private val s get() = store.current
@@ -160,7 +160,7 @@ class Actions(private val store: Store) {
         it.copy(focus = FocusSession(t, t + minutes * 60_000L), focusMinutes = minutes)
     }
 
-    /** Oturumu bitirir; sıkı mod kilitliyse false döner. */
+    /** Ends the session; returns false if strict mode has locked it. */
     fun endFocus(): Boolean {
         val f = s.focus ?: return true
         if (now < f.endAt && lockedSession()) return false
@@ -168,7 +168,7 @@ class Actions(private val store: Store) {
         return true
     }
 
-    /** Süresi dolan oturumu tarihçeye taşır. */
+    /** Moves an expired session to the history. */
     fun settleFocus() {
         val f = s.focus ?: return
         if (now >= f.endAt) store.update {
@@ -177,8 +177,8 @@ class Actions(private val store: Store) {
     }
 
     /**
-     * Engeller iki listeden birindedir: her zaman ya da [focusOnly] (yalnızca odak oturumu ve programlarda).
-     * Engeli kaldırmak ve "her zaman"dan odak listesine taşımak gevşetmedir; sıkı mod kilitliyken false döner.
+     * A block is on one of two lists: always, or [focusOnly] (only during focus sessions and schedules).
+     * Removing a block or moving it from "always" to the focus list loosens it; returns false while strict mode is locked.
      */
     fun setBlockedApp(pkg: String, blocked: Boolean, focusOnly: Boolean = false): Boolean {
         if ((!blocked || (s.appAlwaysBlocked(pkg) && focusOnly)) && lockedList()) return false
@@ -203,7 +203,7 @@ class Actions(private val store: Store) {
         return true
     }
 
-    /** Yazılan metni site (alan adı gibiyse) ya da kelime olarak ekler; eklenen adı, eklenemezse null döner. */
+    /** Adds the typed text as a site (if it looks like a domain) or as a word; returns the added name, or null if it cannot be added. */
     fun addName(text: String, focusOnly: Boolean = false): String? {
         val site = Rules.normalizeDomain(text)
         val name = site ?: text.trim().lowercase()
@@ -220,14 +220,14 @@ class Actions(private val store: Store) {
         return name
     }
 
-    /** Site ya da kelime engelini kaldırır. */
+    /** Removes a site or word block. */
     fun removeName(name: String): Boolean {
         if (lockedList()) return false
         store.update { it.copy(blockedSites = it.blockedSites - name, keywords = it.keywords - name, focusSites = it.focusSites - name) }
         return true
     }
 
-    /** Programı kaydeder; sıkı modda yalnızca yeni program eklemek serbesttir. */
+    /** Saves the schedule; in strict mode only adding a new one is allowed. */
     fun saveSchedule(sc: Schedule): Boolean {
         val exists = s.schedules.any { it.id == sc.id }
         if (exists && lockedRules()) return false
@@ -265,7 +265,7 @@ class Actions(private val store: Store) {
         return true
     }
 
-    /** Sıkı mod ayarlarını değiştirir; kilitliyken yalnızca daha sıkı hale getirilebilir. */
+    /** Changes the strict mode settings; while locked they can only be made stricter. */
     fun updateStrict(transform: (dev.odak.data.StrictConfig) -> dev.odak.data.StrictConfig): Boolean {
         val old = s.strict
         val new = transform(old)
@@ -281,7 +281,7 @@ class Actions(private val store: Store) {
     fun requestUnlockWait() = store.update { it.copy(unlockRequestAt = now) }
     fun cancelUnlock() = store.update { it.copy(unlockRequestAt = null) }
 
-    /** Bekleme süresi dolduysa sıkı modu 15 dk askıya alır. */
+    /** Suspends strict mode for 15 min once the waiting time is over. */
     fun completeUnlockIfReady(): Boolean {
         val req = s.unlockRequestAt ?: return false
         if (s.strict.escape != EscapeMode.WAIT || now - req < Rules.UNLOCK_WAIT_MS) return false

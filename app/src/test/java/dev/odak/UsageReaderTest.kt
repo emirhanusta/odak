@@ -28,7 +28,7 @@ class UsageReaderTest {
 
     private fun minutes(pkg: String) = UsageReader(app).read(0, 100 * min).sessions.filter { it.pkg == pkg }.sumOf { it.millis } / min
 
-    /** Eski ekranın "durdu" olayı, aynı uygulamanın yeni ekranı açıldıktan sonra gelir. */
+    /** The old screen's "stopped" event arrives after a new screen of the same app has opened. */
     @Test fun movingBetweenScreensOfAnAppKeepsCounting() {
         event(10 * min, resumed, "a", "List")
         event(12 * min, paused, "a", "List")

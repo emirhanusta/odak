@@ -22,10 +22,10 @@ data class Part(val label: String, val ms: Long, val change: Int?)
 data class CategoryStat(val name: String, val ms: Long, val change: Int?)
 data class AppStat(val pkg: String, val label: String, val ms: Long, val opens: Double, val change: Int?)
 enum class InsightKind { UP, DOWN, WARN, INFO, GOOD }
-/** Analizin konusu; kartın simgesini belirler. */
+/** What the insight is about; decides the icon of the card. */
 enum class InsightTopic { APP, NIGHT, HOUR, MORNING, REBOUND, FOCUS, UNLOCK, OTHER }
 
-/** Analiz kartındaki küçük grafik. */
+/** The small chart on an insight card. */
 sealed interface InsightVisual {
     data class Compare(val before: Long, val now: Long, val beforeText: String, val nowText: String) : InsightVisual
     data class Hours(val values: List<Long>, val peak: Int) : InsightVisual
@@ -39,7 +39,7 @@ data class Insight(
     val text: String,
     val topic: InsightTopic = InsightTopic.OTHER,
     val visual: InsightVisual? = null,
-    /** Analiz tek bir uygulamayla ilgiliyse o uygulama. */
+    /** The app, if the insight is about a single one. */
     val pkg: String? = null,
 )
 
@@ -48,7 +48,7 @@ data class StatsReport(
     val totalLabel: String,
     val totalMs: Long,
     val totalChange: Int?,
-    /** Günlük ortalama ve önceki dönemin günlük ortalaması. */
+    /** Daily average, and the daily average of the previous period. */
     val avgMs: Long,
     val prevAvgMs: Long,
     val changeLabel: String,
@@ -56,11 +56,11 @@ data class StatsReport(
     val unlocksPerDay: Double,
     val attempts: Int,
     val focusMs: Long,
-    /** Günlük ortalama, saat başına (24). */
+    /** Daily average per hour (24). */
     val hourly: List<Long>,
     val peakHour: Int,
     val parts: List<Part>,
-    /** Son 4 hafta, haftanın günü (Pzt=0) x 3 saatlik dilim (8), günlük ortalama ms. */
+    /** Last 4 weeks, weekday (Mon=0) x 3-hour slot (8), daily average in ms. */
     val heat: List<List<Long>>,
     val heatPeak: Pair<Int, Int>?,
     val insights: List<Insight>,
@@ -92,7 +92,7 @@ object Stats {
         val cur = days(from, to)
         var prev = days(prevFrom, prevTo)
         if (period == Period.DAY && prev.isNotEmpty()) {
-            // Bugünü dünün aynı saatine kadarki kısmıyla karşılaştır
+            // Compare today with yesterday up to the same hour
             val nowH = LocalTime.now().hour
             prev = prev.map { truncateHours(it, nowH) }
         }
@@ -138,7 +138,7 @@ object Stats {
             Part(label, c, change(c.toDouble(), p.toDouble()))
         }
 
-        // Isı haritası: son 28 gün
+        // Heat map: last 28 days
         val heatDays = days(today.minusDays(27), today)
         val heat = (0..6).map { wd ->
             val ds = heatDays.filter { it.date.dayOfWeek.value - 1 == wd }
@@ -150,7 +150,7 @@ object Stats {
         var heatMax = 0L
         heat.forEachIndexed { d, row -> row.forEachIndexed { s, v -> if (v > heatMax) { heatMax = v; heatPeak = d to s } } }
 
-        // Uygulamalar
+        // Apps
         fun appTotals(list: List<DaySummary>): Map<String, Pair<Long, Int>> {
             val m = mutableMapOf<String, Pair<Long, Int>>()
             list.forEach { d -> d.apps.forEach { (p, a) -> val o = m[p] ?: (0L to 0); m[p] = (o.first + a.ms) to (o.second + a.opens) } }
@@ -176,7 +176,7 @@ object Stats {
             CategoryStat(c, ms / divisor, change(ms.toDouble() / n, (catPrev[c] ?: 0L).toDouble() / pn))
         }
 
-        // Denemeler ve odak
+        // Attempts and focus
         val dayKeys = cur.map { it.date.toString() }.toSet()
         val attempts = state.attempts.filterKeys { it in dayKeys }.values.sumOf { it.values.sum() }
         val zone = ZoneId.systemDefault()
@@ -252,7 +252,7 @@ object Stats {
         if (cur.all { it.total == 0L }) return listOf(Insight(InsightKind.INFO, tr(R.string.not_enough_data_yet),
             tr(R.string.as_odak_collects_usage_data_you)))
 
-        // Gece kullanımı
+        // Night use
         val night = (0..5).sumOf { hourly[it] }
         val prevNight = (0..5).sumOf { prevHourly[it] }
         if (hasPrev && prevNight > 0 && kotlin.math.abs(night - prevNight) >= 5 * 60_000) {
@@ -265,7 +265,7 @@ object Stats {
                 tr(R.string.use_between_00_00_and_06_2, prevName, -pct), InsightTopic.NIGHT, bars)
         }
 
-        // En çok artan ve azalan uygulama
+        // The apps that went up and down the most
         if (hasPrev) {
             val diffs = (curApps.keys + prevApps.keys).map { p ->
                 val c = (curApps[p]?.first ?: 0L) / n
@@ -287,11 +287,11 @@ object Stats {
                 }
         }
 
-        // Yoğun saat
+        // Busiest hour
         if (hourly[peakHour] > 0) out += Insight(InsightKind.INFO, tr(R.string.your_busiest_hour_is, hour(peakHour)),
             tr(R.string.you_spend_on_your_phone_at, duration(hourly[peakHour])), InsightTopic.HOUR, InsightVisual.Hours(hourly, peakHour))
 
-        // Sabah
+        // Morning
         val mornings = cur.filter { it.firstUseMin >= 0 }
         if (mornings.isNotEmpty()) {
             val avgHalf = mornings.sumOf { it.firstHalfHourMs } / mornings.size
@@ -304,7 +304,7 @@ object Stats {
             }
         }
 
-        // Engel biter bitmez geri dönme
+        // Going back as soon as a block ends
         if (state.blockedApps.isNotEmpty() && state.schedules.isNotEmpty()) {
             val hits = mutableListOf<Boolean>()
             var firstApp: String? = null
@@ -323,7 +323,7 @@ object Stats {
                 InsightTopic.REBOUND, InsightVisual.Days(hits, cur.map { DAY_SHORT[it.date.dayOfWeek.value - 1] }))
         }
 
-        // Odak başarısı
+        // Focus success
         if (focus.size >= 3) {
             val done = focus.count { it.completed }
             val pct = done * 100 / focus.size
@@ -336,7 +336,7 @@ object Stats {
                     (best?.let { tr(R.string.your_most_successful_hour_is, hour(it)) } ?: ""), InsightTopic.FOCUS, InsightVisual.Ring(pct))
         }
 
-        // Ekran açma. Saatlik dağılımı bilinmediği için bugünün yarısı dünün tamamıyla karşılaştırılmaz.
+        // Unlocks. Their hours are unknown, so half of today is not compared with all of yesterday.
         val un = cur.sumOf { it.unlocks }.toDouble() / n
         val pun = prev.sumOf { it.unlocks }.toDouble() / pn
         if (period != Period.DAY && hasPrev && pun > 0) {
@@ -363,7 +363,7 @@ object Stats {
         }
     }
 
-    /** Grafik etiketleri için kısa süre, ör. "1,5s" ya da "25d". */
+    /** Short duration for chart labels, e.g. "1.5h" or "25m". */
     fun shortDuration(ms: Long): String {
         val m = ms / 60_000
         return if (m >= 60) tr(R.string.h_2, "%.1f".format(appLocale, m / 60.0)) else tr(R.string.m, m)
@@ -371,7 +371,7 @@ object Stats {
 
     fun hour(h: Int): String = clock(h % 24 * 60)
 
-    /** Geri sayım, dakika:saniye; bir saatten uzunsa saat:dakika:saniye. */
+    /** Countdown as minutes:seconds; hours:minutes:seconds if longer than an hour. */
     fun countdown(ms: Long): String = if (ms >= 3_600_000) "%d:%02d:%02d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60)
         else "%02d:%02d".format(ms / 60_000, (ms / 1000) % 60)
 

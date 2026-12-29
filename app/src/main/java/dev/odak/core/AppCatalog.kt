@@ -36,6 +36,8 @@ class AppCatalog(private val context: Context) {
         }
     }
 
+    fun isOdak(pkg: String): Boolean = pkg == context.packageName
+
     fun isInstalled(pkg: String): Boolean = try {
         pm.getApplicationInfo(pkg, 0); true
     } catch (e: PackageManager.NameNotFoundException) {

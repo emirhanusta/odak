@@ -5,6 +5,7 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import dev.odak.ui.BlockActivity
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -34,7 +35,9 @@ class UsageToday(
 
 class UsageReader(private val context: Context) {
     private val usm = context.getSystemService(UsageStatsManager::class.java)
-    private val ignored: Set<String> by lazy { ignoredPackages(context) }
+    /** Odak'ın kendisi de ekran süresidir; yalnızca engel ekranı sayılmaz (bkz. [read]). */
+    private val ignored: Set<String> by lazy { ignoredPackages(context) - context.packageName }
+    private val blockScreen = BlockActivity::class.java.name
 
     fun read(from: Long, to: Long): UsageSlice {
         val sessions = mutableListOf<UsageSession>()
@@ -42,6 +45,7 @@ class UsageReader(private val context: Context) {
         val events = usm.queryEvents(from, to) ?: return UsageSlice(emptyList(), emptyList())
         val e = UsageEvents.Event()
         var curPkg: String? = null
+        var curClass: String? = null
         var curStart = 0L
         fun close(at: Long) {
             val p = curPkg ?: return
@@ -52,7 +56,8 @@ class UsageReader(private val context: Context) {
             events.getNextEvent(e)
             val t = e.timeStamp
             when (e.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                UsageEvents.Event.ACTIVITY_RESUMED -> if (e.className == blockScreen) close(t) else {
+                    curClass = e.className
                     if (curPkg != e.packageName) {
                         close(t)
                         curPkg = e.packageName
@@ -60,7 +65,8 @@ class UsageReader(private val context: Context) {
                     }
                 }
                 UsageEvents.Event.ACTIVITY_PAUSED, UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    if (curPkg == e.packageName) close(t)
+                    // Aynı uygulamanın yeni ekranı açıldıktan sonra eskisinin "durdu" olayı gelir; o, oturumu bitirmez.
+                    if (curPkg == e.packageName && curClass == e.className) close(t)
                 }
                 UsageEvents.Event.SCREEN_NON_INTERACTIVE, UsageEvents.Event.KEYGUARD_SHOWN -> close(t)
                 UsageEvents.Event.KEYGUARD_HIDDEN -> unlocks += t

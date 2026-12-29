@@ -460,4 +460,5 @@
     <string name="strict_mode_is_on_this_session">Strict mode is on: this session stays locked until it ends.</string>
     <string name="yesterday_label">Yesterday by now</string>
     <string name="none_yet">none yet</string>
+    <string name="nothing_else_to_know_in">Nothing else to know in this period.</string>
 </resources>

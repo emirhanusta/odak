@@ -39,7 +39,7 @@ data class AppDay(val ms: Long, val opens: Int, val hourly: List<Long> = EMPTY_H
 
 val EMPTY_HOURS: List<Long> = List(24) { 0L }
 
-const val VERSION = 2
+const val VERSION = 3
 
 class SummaryStore(context: Context, private val usage: UsageReader) {
     private val file = File(context.filesDir, "summaries.json")
@@ -60,13 +60,16 @@ class SummaryStore(context: Context, private val usage: UsageReader) {
             when {
                 d.isAfter(today) -> Unit
                 d == today -> out += compute(d, System.currentTimeMillis())
-                // v2 öncesi kayıtlarda uygulama başına saatlik veri yok; Android verisi duruyorsa yeniden hesapla.
+                // v2 öncesinde uygulama başına saatlik veri yok, v3 öncesinde çok ekranlı uygulamalar eksik sayılıyordu;
+                // Android verisi duruyorsa yeniden hesapla.
                 // Boş kayıt, izin yokken hesaplanmış olabilir; o da yeniden denenir.
                 all.containsKey(d) && ((all.getValue(d).version >= VERSION && all.getValue(d).total > 0) || !d.isAfter(today.minusDays(10))) ->
                     out += all.getValue(d)
                 // Android olayları ~10 gün tutar; daha eskisini hesaplamaya çalışmayız.
                 d.isAfter(today.minusDays(10)) -> {
-                    val s = compute(d, startOf(d.plusDays(1)))
+                    val fresh = compute(d, startOf(d.plusDays(1)))
+                    // Android o günün bir kısmını silmişse yeni hesap eksik kalır; eldeki kaydı koru.
+                    val s = all[d]?.takeIf { it.total > fresh.total }?.copy(version = VERSION) ?: fresh
                     all[d] = s
                     out += s
                     dirty = true

@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,22 +55,24 @@ import dev.odak.ui.Pill
 import dev.odak.ui.theme.C
 import kotlin.math.abs
 
-/** Analiz filtresi; bilgi türündekiler ne iyi ne kötü olduğu için yalnızca "Tümü"nde görünür. */
+/** Analiz filtresi; "Tümü" dışındakiler listedeki grupların kendisidir. */
 internal enum class InsightFilter(private val labelText: () -> String, private val emptyText: () -> String, val kinds: Set<InsightKind>) {
     ALL({ tr(R.string.all) }, { tr(R.string.nothing_stands_out_in_this_period) }, InsightKind.entries.toSet()),
     GOOD({ tr(R.string.going_well) }, { tr(R.string.no_notable_improvement_in_this_period) }, setOf(InsightKind.DOWN, InsightKind.GOOD)),
-    ATTENTION({ tr(R.string.watch_out) }, { tr(R.string.nothing_to_watch_out_for_in) }, setOf(InsightKind.UP, InsightKind.WARN));
+    ATTENTION({ tr(R.string.watch_out) }, { tr(R.string.nothing_to_watch_out_for_in) }, setOf(InsightKind.UP, InsightKind.WARN)),
+    INFO({ tr(R.string.good_to_know) }, { tr(R.string.nothing_else_to_know_in) }, setOf(InsightKind.INFO));
 
     val label get() = labelText()
     val empty get() = emptyText()
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun InsightsSection(r: StatsReport, filter: InsightFilter, onFilter: (InsightFilter) -> Unit) {
     if (r.avgMs > 0) SummaryHero(r)
 
     val list = r.insights
-    if (list.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (list.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         InsightFilter.entries.forEach { f ->
             Pill("${f.label} ${list.count { it.kind in f.kinds }}", selected = f == filter, onClick = { onFilter(f) })
         }
@@ -82,13 +86,9 @@ internal fun InsightsSection(r: StatsReport, filter: InsightFilter, onFilter: (I
         shown.forEach { InsightCard(it) }
         return
     }
-    listOf(
-        Triple(InsightFilter.GOOD.label, C.Mint, InsightFilter.GOOD.kinds),
-        Triple(InsightFilter.ATTENTION.label, C.Amber, InsightFilter.ATTENTION.kinds),
-        Triple(tr(R.string.good_to_know), C.Lilac, setOf(InsightKind.INFO)),
-    ).forEach { (title, color, kinds) ->
-        val items = shown.filter { it.kind in kinds }
-        if (items.isNotEmpty()) SectionTitle(title, color = color)
+    listOf(InsightFilter.GOOD to C.Mint, InsightFilter.ATTENTION to C.Amber, InsightFilter.INFO to C.Lilac).forEach { (group, color) ->
+        val items = shown.filter { it.kind in group.kinds }
+        if (items.isNotEmpty()) SectionTitle(group.label, color = color)
         items.forEach { InsightCard(it) }
     }
 }

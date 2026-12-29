@@ -272,7 +272,7 @@ object Stats {
                 val pv = (prevApps[p]?.first ?: 0L) / pn
                 Triple(p, c, pv)
             }
-            diffs.filter { it.third > 0 && it.second - it.third >= 10 * 60_000 }
+            diffs.filter { !catalog.isOdak(it.first) && it.third > 0 && it.second - it.third >= 10 * 60_000 }
                 .maxByOrNull { it.second - it.third }?.let { (p, c, pv) ->
                     val pct = (((c - pv).toDouble() / pv) * 100).roundToInt()
                     out += Insight(InsightKind.UP, tr(R.string.is_up, catalog.label(p), pct),

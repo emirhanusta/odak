@@ -459,4 +459,5 @@
     <string name="strict_mode_is_on_this_session">Sıkı mod açık: bu oturum süresi dolana kadar kilitli kalır.</string>
     <string name="yesterday_label">Dün bu saatte</string>
     <string name="none_yet">henüz yok</string>
+    <string name="nothing_else_to_know_in">Bu dönemde başka bilgi yok.</string>
 </resources>

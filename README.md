@@ -1,10 +1,16 @@
-# Odak
+<p align="center"><img src="docs/icons/odak.svg" width="96" alt="Odak app icon"></p>
 
-**Block Shorts, Reels and the "For you" feed without giving up the app.**
+<h1 align="center">Odak</h1>
 
-Odak is a free app and site blocker for Android 13 and later. It takes the endless feeds out of YouTube, Instagram and X, blocks whole apps, websites and words, sets daily limits, and shows where your time goes. No account, no ads, no analytics. "Odak" is Turkish for "focus".
+<p align="center"><b>Block Shorts, Reels and the "For you" feed without giving up the app.</b></p>
 
-The interface is in **English and Turkish** (Settings > Language).
+<p align="center">
+  <img src="https://img.shields.io/badge/Android-13%2B-5BD6A6?logo=android&logoColor=white" alt="Android 13 or later">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-9B9BF5?logo=kotlin&logoColor=white" alt="Built with Kotlin and Jetpack Compose">
+  <img src="https://img.shields.io/badge/no%20ads-no%20account-F2A65A" alt="No ads, no account">
+</p>
+
+Odak is a free app and site blocker for Android 13 and later. It takes the endless feeds out of YouTube, Instagram and X, blocks whole apps, websites and words, sets daily limits, and shows where your time goes. No account, no ads, no analytics.
 
 <p align="center">
   <img src="docs/screenshots/today.png" width="180" alt="Today: active blocks, focus timer, screen time and limits">
@@ -90,7 +96,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 </td>
 </tr>
 <tr>
-<td width="210"><img src="docs/screenshots/insights.png" width="180" alt="Insights with the All, Going well and Watch out filters"></td>
+<td width="210"><img src="docs/screenshots/insights.png" width="180" alt="Insights with the All, Going well, Watch out and Good to know filters"></td>
 <td>
 
 ### "Is it working?"
@@ -112,12 +118,15 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 
 ## Features
 
-- **Short videos and feeds:** YouTube Shorts, Instagram Reels, the X "For you" tab and X video scrolling, with the rest of the app left alone
-- **Apps:** always blocked, or only during focus sessions and schedules
-- **Limits:** minutes per day, opens per day, opens per hour
-- **Sites and words:** a DNS filter for every browser, plus an address bar check in Chrome, Brave, Edge, Firefox, Samsung Internet, Opera and DuckDuckGo
-- **Focus sessions** of 5 minutes to 5 hours, **schedules** and **strict mode**
-- **Summary:** screen time, hours, habits, per-app details and insights
+<table>
+<tr><td width="58"><img src="docs/icons/feeds.svg" width="42" alt=""></td><td><b>Short videos and feeds</b><br>YouTube Shorts, Instagram Reels, the X "For you" tab and X video scrolling, with the rest of the app left alone</td></tr>
+<tr><td width="58"><img src="docs/icons/apps.svg" width="42" alt=""></td><td><b>Apps</b><br>Always blocked, or only during focus sessions and schedules</td></tr>
+<tr><td width="58"><img src="docs/icons/limits.svg" width="42" alt=""></td><td><b>Limits</b><br>Minutes per day, opens per day, opens per hour</td></tr>
+<tr><td width="58"><img src="docs/icons/sites.svg" width="42" alt=""></td><td><b>Sites and words</b><br>A DNS filter for every browser, plus an address bar check in Chrome, Brave, Edge, Firefox, Samsung Internet, Opera and DuckDuckGo</td></tr>
+<tr><td width="58"><img src="docs/icons/focus.svg" width="42" alt=""></td><td><b>Focus sessions and schedules</b><br>Sessions of 5 minutes to 5 hours, and blocks that start by themselves at set times</td></tr>
+<tr><td width="58"><img src="docs/icons/strict.svg" width="42" alt=""></td><td><b>Strict mode</b><br>Keeps you from ending a session, removing blocks or loosening limits while it runs</td></tr>
+<tr><td width="58"><img src="docs/icons/summary.svg" width="42" alt=""></td><td><b>Summary</b><br>Screen time, hours, habits, per-app details and insights</td></tr>
+</table>
 
 ## Install
 
@@ -143,7 +152,7 @@ Usage data, blocks and settings are stored only on your phone. Odak has no serve
 - Android keeps detailed usage data for only a few days. Odak saves a summary every day, so the monthly view fills in over time.
 - The DNS filter is bypassed when Private DNS is set to a specific server, or when a browser uses its own secure DNS provider. The address bar check still works.
 - Only one VPN can run at a time on Android, so the site filter cannot run together with another VPN app.
-- Feed blocking depends on the layout of the other apps and can break when they change. The X "For you" block works when X is in English or Turkish.
+- Feed blocking depends on the layout of the other apps and can break when they change. The X "For you" block does not work in every language X can be set to.
 - Schedules apply to the whole *During focus* list. There is no separate list per schedule.
 
 ## Build
@@ -156,7 +165,7 @@ Requires JDK 17 and the Android SDK.
 
 A release build is signed when `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) is present; neither it nor the keystore is in this repository.
 
-The tests draw every page in both languages. The screenshots above come from `EnglishScreensTest`, which writes them to `app/build/readme`; `python3 tools/readme_screenshots.py` then puts them into phone frames.
+The tests draw every page. The screenshots above come from `EnglishScreensTest`, which writes them to `app/build/readme`; `python3 tools/readme_screenshots.py` then puts them into phone frames.
 
 ### Adding a language
 

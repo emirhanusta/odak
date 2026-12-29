@@ -91,7 +91,8 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
                 Text(report?.category ?: "", fontSize = 13.sp, color = C.Muted)
             }
         }
-        ListCard {
+        // Odak engellenemez; ona kural da konmaz.
+        if (!app.catalog.isOdak(pkg)) ListCard {
             val blocked = pkg in state.blockedApps
             val limit = state.limits[pkg]
             ListRow(

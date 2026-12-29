@@ -240,7 +240,7 @@ private fun Bars(r: AppReport) {
 @Composable
 private fun Tile(modifier: Modifier, value: String, label: String, color: Color = C.Text) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(12.dp)) {
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
         Text(label, fontSize = 12.sp, color = C.Muted, lineHeight = 15.sp)
     }
 }

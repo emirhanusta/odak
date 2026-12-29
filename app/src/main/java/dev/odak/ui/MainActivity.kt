@@ -178,7 +178,7 @@ internal fun Root() {
 }
 
 @Composable
-private fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
+internal fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
     Column(Modifier.fillMaxWidth().background(C.Nav)) {
         HorizontalDivider(color = C.Line)
         Row(Modifier.fillMaxWidth().height(68.dp), horizontalArrangement = Arrangement.SpaceEvenly) {

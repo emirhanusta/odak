@@ -1,5 +1,27 @@
 package dev.odak
 
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.pm.ApplicationInfo
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import dev.odak.data.FocusRecord
+import dev.odak.ui.BottomBar
+import dev.odak.ui.Tab
+import dev.odak.ui.theme.C
+import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -37,18 +59,51 @@ import java.time.ZoneId
  * (build/readme), bu yüzden telefon boyutunda ve daha gerçekçi örnek verilerle çizilir.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "en-w411dp-h891dp-xhdpi")
+@Config(sdk = [34], qualifiers = "en-w411dp-h860dp-xhdpi")
 class EnglishScreensTest : ScreenTestBase() {
     override val folder = "build/readme"
     private val ig = "com.instagram.android"
+    private val books = "com.example.books"
+
+    override val sampleApps = listOf(ig to "Instagram", yt to "YouTube", x to "X", "com.whatsapp" to "WhatsApp",
+        "com.android.chrome" to "Chrome", "com.spotify.music" to "Spotify", books to "Books")
+
+    override fun seed() {
+        super.seed()
+        val pm = shadowOf(app.packageManager)
+        val categories = mapOf(ig to ApplicationInfo.CATEGORY_SOCIAL, x to ApplicationInfo.CATEGORY_SOCIAL, yt to ApplicationInfo.CATEGORY_VIDEO,
+            "com.spotify.music" to ApplicationInfo.CATEGORY_AUDIO, books to ApplicationInfo.CATEGORY_PRODUCTIVITY)
+        val usm = shadowOf(app.getSystemService(UsageStatsManager::class.java))
+        val now = System.currentTimeMillis()
+        // Günde 38 kilit açma.
+        (1..13 * 38).forEach { usm.addEvent("android", now - it * 86_400_000L / 38, UsageEvents.Event.KEYGUARD_HIDDEN) }
+        sampleApps.forEach { (pkg, _) ->
+            val icon = checkNotNull(javaClass.getResourceAsStream("/icons/$pkg.png")) { "ikon yok: $pkg" }
+            pm.setApplicationIcon(pkg, BitmapDrawable(app.resources, BitmapFactory.decodeStream(icon)))
+            categories[pkg]?.let { pm.getInternalMutablePackageInfo(pkg).applicationInfo!!.category = it }
+        }
+    }
+
+    /** Alt menüyle birlikte, telefonda göründüğü gibi. */
+    private fun page(name: String, tab: Tab, state: OdakState = sample, act: () -> Unit = {}, content: @Composable (OdakState) -> Unit) {
+        render(name, state, act) { s ->
+            Column {
+                Box(Modifier.weight(1f)) { content(s) }
+                BottomBar(tab) {}
+            }
+        }
+        assertEnglish()
+    }
 
     /** İki hafta: ilk hafta yoğun, son hafta daha az. Gece kullanım yok. */
     override fun sessions(now: Long, apps: List<String>) = (13 downTo 0).flatMap { day ->
         val midnight = LocalDate.now().minusDays(day.toLong()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         (7..22).map { h ->
             val start = midnight + h * 3_600_000L + (day * 7 + h) % 20 * 60_000L
-            val minutes = (if (h >= 19) 22 else 5 + (h * 5 + day) % 9) * (if (day >= 7) 16 else 10) / 10
-            Triple(apps[(h * 3 + day) % apps.size], start, start + minutes * 60_000L)
+            val minutes = (if (h >= 19) 22 + (day * 5) % 12 else 4 + (h * 5 + day * 3) % 11) * (if (day >= 7) 15 else 10) / 10
+            // İlk uygulamalar daha sık seçilir ki sıralama gerçekçi olsun.
+            val k = (h * 5 + day * 3) % 14
+            Triple(apps[if (k < 4) 0 else if (k < 7) 1 else if (k < 9) 2 else k - 7], start, start + minutes * 60_000L)
         }
     }
 
@@ -58,8 +113,11 @@ class EnglishScreensTest : ScreenTestBase() {
         limits = mapOf(yt to AppLimit(yt, 60, 10)),
         shortsBlocked = setOf("youtube", "x_for_you"),
         schedules = listOf(Schedule(id = "a", name = "Work hours", startMin = 540, endMin = 1080, days = 31),
-            Schedule(id = "b", name = "Sleep", startMin = 1380, endMin = 420, days = 127)),
-        suggestedApps = listOf("com.duolingo"), hideSiteNames = false, onboardingDone = true,
+            Schedule(id = "b", name = "Study", startMin = 1200, endMin = 1290, days = 0b0010101),
+            Schedule(id = "c", name = "Sleep", startMin = 1380, endMin = 420, days = 127)),
+        suggestedApps = listOf(books), hideSiteNames = false, siteFilterEnabled = true,
+        focusHistory = (1..6).map { d -> (System.currentTimeMillis() - d * 86_400_000L).let { FocusRecord(it, it + 2_700_000, it + 2_700_000) } },
+        attempts = (0L..6L).associate { LocalDate.now().minusDays(it).toString() to mapOf(ig to 2 + it.toInt() % 3, x to 1) }, onboardingDone = true,
     )
     private val focusing get() = System.currentTimeMillis().let { sample.copy(focus = FocusSession(it - 600_000, it + 2_100_000)) }
 
@@ -76,19 +134,25 @@ class EnglishScreensTest : ScreenTestBase() {
         assertEquals(emptyList<String>(), texts.filter { t -> t != "Türkçe" && t.any { it in "çğıöşüÇĞİÖŞÜ" } })
     }
 
-    @Test fun today() { render("today", sample) { TodayScreen(it, false, {}, {}, {}, {}, {}) }; assertEnglish() }
+    @Test fun today() { page("today", Tab.TODAY) { TodayScreen(it, false, {}, {}, {}, {}, {}) } }
     @Test fun todayEmpty() { render("today-empty", OdakState()) { TodayScreen(it, true, {}, {}, {}, {}, {}) }; assertEnglish() }
-    @Test fun blocksAlways() { render("blocks-always", sample) { BlocksScreen(it, {}, {}, {}) }; assertEnglish() }
-    @Test fun blocksFocus() { render("blocks-focus", sample, { tap("During focus") }) { BlocksScreen(it, {}, {}, {}) }; assertEnglish() }
+    @Test fun blocksAlways() { page("blocks-always", Tab.BLOCKS) { BlocksScreen(it, {}, {}, {}) } }
+    @Test fun blocksFocus() { page("blocks-focus", Tab.BLOCKS, act = { tap("During focus") }) { BlocksScreen(it, {}, {}, {}) } }
     @Test fun appList() { render("app-list", sample) { AppListScreen(it, false) {} }; assertEnglish() }
-    @Test fun appRule() { render("app-rule", sample) { AppRuleEditor(yt, it) {} }; assertEnglish() }
+    /** Limit paneli, uygulamadaki gibi listenin üstünde alttan açılmış halde. */
+    @Test fun appRule() = page("app-rule", Tab.BLOCKS, sample.copy(limits = mapOf(yt to AppLimit(yt, 30, 10)))) {
+        BlocksScreen(it, {}, {}, {})
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Surface).padding(top = 24.dp)) { AppRuleEditor(yt, it) {} }
+        }
+    }
     @Test fun schedules() { render("schedules", sample) { SchedulesScreen(it) {} }; assertEnglish() }
-    @Test fun summary() { render("summary", sample) { StatsScreen(it) { _, _ -> } }; assertEnglish() }
-    @Test fun summaryApps() { render("summary-apps", sample, { tap("Apps") }) { StatsScreen(it) { _, _ -> } }; assertEnglish() }
-    @Test fun summaryHours() { render("summary-hours", sample, { tap("Hours") }) { StatsScreen(it) { _, _ -> } }; assertEnglish() }
-    @Test fun insights() { render("insights", sample, { tap("Insights") }) { StatsScreen(it) { _, _ -> } }; assertEnglish() }
+    @Test fun summary() { page("summary", Tab.STATS) { StatsScreen(it) { _, _ -> } } }
+    @Test fun summaryApps() { page("summary-apps", Tab.STATS, act = { tap("Apps") }) { StatsScreen(it) { _, _ -> } } }
+    @Test fun summaryHours() { page("summary-hours", Tab.STATS, act = { tap("Hours") }) { StatsScreen(it) { _, _ -> } } }
+    @Test fun insights() { page("insights", Tab.STATS, act = { tap("Insights") }) { StatsScreen(it) { _, _ -> } } }
     @Test fun appDetail() { render("app-detail", sample) { AppDetailScreen(yt, it, Period.WEEK) {} }; assertEnglish() }
-    @Test fun settings() { render("settings", sample) { SettingsScreen(it, 0, false, {}, {}, {}, {}) }; assertEnglish() }
+    @Test fun settings() { page("settings", Tab.SETTINGS) { SettingsScreen(it, 0, false, {}, {}, {}, {}) } }
     @Test fun setup() { render("setup", sample) { SetupScreen(0, {}) {} }; assertEnglish() }
     @Test fun blockScreenSettings() { render("block-screen-settings", sample) { BlockScreenSettings(it) {} }; assertEnglish() }
     @Test fun strict() { render("strict", sample.copy(strict = StrictConfig(enabled = true)), { tap("Show") }) { StrictScreen(it) {} }; assertEnglish() }

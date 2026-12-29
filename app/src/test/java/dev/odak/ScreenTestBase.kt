@@ -65,10 +65,13 @@ abstract class ScreenTestBase {
     protected val x = "com.twitter.android"
     protected val yt = "com.google.android.youtube"
 
+    protected open val sampleApps = listOf("com.twitter.android" to "X", "com.google.android.youtube" to "YouTube",
+        "com.instagram.android" to "Instagram", "com.duolingo" to "Duolingo", "com.whatsapp" to "WhatsApp",
+        "com.android.chrome" to "Chrome", "com.spotify.music" to "Spotify")
+
     @Before open fun seed() {
         val pm = shadowOf(app.packageManager)
-        val apps = listOf(x to "X", yt to "YouTube", "com.instagram.android" to "Instagram", "com.duolingo" to "Duolingo",
-            "com.whatsapp" to "WhatsApp", "com.android.chrome" to "Chrome", "com.spotify.music" to "Spotify")
+        val apps = sampleApps
         apps.forEach { (pkg, title) ->
             pm.installPackage(PackageInfo().apply {
                 packageName = pkg

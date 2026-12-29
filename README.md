@@ -4,55 +4,85 @@ A free app and site blocker for Android 13 and later. It blocks apps, websites, 
 
 The interface is in **English and Turkish** (Settings > Language).
 
-<p>
-  <img src="docs/screenshots/today.png" width="200" alt="Today: active blocks, focus timer, screen time and limits">
-  <img src="docs/screenshots/blocks-always.png" width="200" alt="Blocks: the Always list with apps, sites and short videos">
-  <img src="docs/screenshots/block-screen.png" width="200" alt="Block screen shown over a blocked app">
-  <img src="docs/screenshots/summary.png" width="200" alt="Summary: daily average screen time over the last week">
+<p align="center">
+  <img src="docs/screenshots/today.png" width="180" alt="Today: active blocks, focus timer, screen time and limits">
+  <img src="docs/screenshots/block-screen.png" width="180" alt="Block screen shown over a blocked app">
+  <img src="docs/screenshots/focus.png" width="180" alt="A running focus session">
+  <img src="docs/screenshots/summary.png" width="180" alt="Summary: daily average screen time over the last week">
 </p>
 
 The screenshots use sample data.
 
 ## How people use it
 
+<table>
+<tr>
+<td width="210"><img src="docs/screenshots/blocks-always.png" width="180" alt="The Always list with apps, sites and short videos"></td>
+<td>
+
 ### "I never want to open Instagram"
 
-Blocks > **Always** > Add an app > Instagram. From then on, opening it shows the block screen with your own message and, if you like, a button to an app you would rather use.
+Blocks > **Always** > Add an app > Instagram.
+
+Opening it now shows the block screen with your own message and, if you like, a button to an app you would rather use.
+
+</td>
+</tr>
+<tr>
+<td width="210"><img src="docs/screenshots/blocks-focus.png" width="180" alt="The During focus list, blocked until 18:00"></td>
+<td>
 
 ### "X is fine in the evening, but not while I work"
 
-Blocks > **During focus** > Add an app > X, then add a schedule such as *Work hours, Mon–Fri 09:00–18:00*. X opens normally outside those hours. The same list is also blocked whenever you start a focus session by hand.
+Blocks > **During focus** > Add an app > X, then add a schedule such as *Work hours, Mon–Fri 09:00–18:00*.
 
-<p>
-  <img src="docs/screenshots/blocks-focus.png" width="200" alt="Blocks: the During focus list, blocked until 18:00">
-  <img src="docs/screenshots/schedules.png" width="200" alt="Schedules: Work hours and Sleep">
-</p>
+X opens normally outside those hours. The same list is also blocked whenever you start a focus session by hand.
+
+</td>
+</tr>
+<tr>
+<td width="210"><img src="docs/screenshots/app-rule.png" width="180" alt="Limits for one app: time per day, opens per day, opens per hour"></td>
+<td>
 
 ### "I need YouTube, just less of it"
 
-Tap YouTube in the list and set 60 minutes or 10 opens a day. Turn on **YouTube Shorts** under *Short videos and feeds* to lose the Shorts player and keep the rest of the app. You get a notification at 50% and 90% of a daily limit.
+Tap YouTube in the list and set 30 minutes or 10 opens a day. You get a notification at 50% and 90% of a daily limit.
 
-<p>
-  <img src="docs/screenshots/app-rule.png" width="200" alt="Limits for one app: time per day, opens per day, opens per hour">
-</p>
+Turn on **YouTube Shorts** under *Short videos and feeds* to lose the Shorts player and keep the rest of the app.
+
+</td>
+</tr>
+<tr>
+<td width="210"><img src="docs/screenshots/strict.png" width="180" alt="Strict mode: emergency unlock and what is locked"></td>
+<td>
 
 ### "I know I will cheat"
 
-Turn on **Strict mode**. While a focus session or schedule is running you cannot end it, remove blocks, loosen limits or uninstall Odak. For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way out at all.
+Turn on **Strict mode**. While a focus session or schedule is running you cannot end it, remove blocks, loosen limits or uninstall Odak.
 
-<p>
-  <img src="docs/screenshots/focus.png" width="200" alt="A running focus session with strict mode on">
-  <img src="docs/screenshots/strict.png" width="200" alt="Strict mode: emergency unlock and what is locked">
-</p>
+For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way out at all.
+
+</td>
+</tr>
+<tr>
+<td width="210"><img src="docs/screenshots/insights.png" width="180" alt="Insights with the All, Going well and Watch out filters"></td>
+<td>
 
 ### "Is it working?"
 
-The **Summary** page compares days, weeks and months, shows your busiest hours, and points out what is going well and what to watch out for. *Since Odak* compares your screen time before and after installing.
+**Summary > Insights** points out what is going well and what to watch out for. *Since Odak* compares your screen time before and after installing.
 
-<p>
-  <img src="docs/screenshots/insights.png" width="200" alt="Insights with the All, Going well and Watch out filters">
-  <img src="docs/screenshots/summary-hours.png" width="200" alt="Usage by hour and a weekly heat map">
-  <img src="docs/screenshots/app-detail.png" width="200" alt="Details for a single app">
+</td>
+</tr>
+</table>
+
+### More screens
+
+<p align="center">
+  <img src="docs/screenshots/schedules.png" width="180" alt="Schedules: Work hours, Study and Sleep">
+  <img src="docs/screenshots/summary-apps.png" width="180" alt="Time per app and per category">
+  <img src="docs/screenshots/summary-hours.png" width="180" alt="Usage by hour and a weekly heat map">
+  <img src="docs/screenshots/app-detail.png" width="180" alt="Details for a single app">
 </p>
 
 ## Features
@@ -101,10 +131,10 @@ Requires JDK 17 and the Android SDK.
 
 A release build is signed when `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) is present; neither it nor the keystore is in this repository.
 
-The tests draw every page in both languages. The screenshots above come from `EnglishScreensTest`, which writes them to `app/build/readme`.
+The tests draw every page in both languages. The screenshots above come from `EnglishScreensTest`, which writes them to `app/build/readme`; `python3 tools/readme_screenshots.py` then puts them into phone frames.
 
 ### Adding a language
 
 Copy `app/src/main/res/values/strings.xml` to `values-<code>/strings.xml`, translate it, then add the code to `res/xml/locales_config.xml` and to `LanguageSection` in `SettingsScreen.kt`.
 
-Built with Kotlin and Jetpack Compose.
+Built with Kotlin and Jetpack Compose. Most app icons in the screenshots are drawn with [Font Awesome Free](https://fontawesome.com/license/free) glyphs; the names and logos belong to their owners.

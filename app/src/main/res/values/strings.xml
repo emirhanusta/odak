@@ -107,7 +107,7 @@
     <string name="you_unlock_the_screen_times_a">You unlock the screen %1$s times a day on average.</string>
     <string name="n_1_min">&lt;1 min</string>
     <string name="h">%1$s h</string>
-    <string name="h_min">%1$s h %2$s min</string>
+    <string name="h_min">%1$sh %2$sm</string>
     <string name="min">%1$s min</string>
     <string name="h_2">%1$sh</string>
     <string name="m">%1$sm</string>
@@ -187,7 +187,7 @@
     <string name="percent">%1$s%%</string>
     <string name="of_screen_time">of screen time</string>
     <string name="blocked_attempts">blocked attempts</string>
-    <string name="min_s">%1$s min %2$s s</string>
+    <string name="min_s">%1$sm %2$ss</string>
     <string name="s_2">%1$s s</string>
     <string name="average_session">average session</string>
     <string name="longest_session">longest session</string>

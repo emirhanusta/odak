@@ -43,7 +43,7 @@ class AppCatalog(private val context: Context) {
     }
 
     fun icon(pkg: String): Bitmap? = icons[pkg] ?: try {
-        pm.getApplicationIcon(pkg).toBitmap(96, 96).also { icons[pkg] = it }
+        pm.getApplicationIcon(pkg).toBitmap(ICON_PX, ICON_PX).also { icons[pkg] = it }
     } catch (e: Exception) {
         null
     }
@@ -64,6 +64,9 @@ class AppCatalog(private val context: Context) {
     }
 
     companion object {
+        /** Engel ekranında da net görünecek kadar büyük. */
+        private const val ICON_PX = 192
+
         private val COMMUNICATION = setOf(
             "com.whatsapp", "org.telegram.messenger", "com.google.android.apps.messaging",
             "com.samsung.android.messaging", "com.google.android.gm", "com.discord", "org.thoughtcrime.securesms",

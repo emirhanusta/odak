@@ -1,5 +1,9 @@
 package dev.odak.ui.screens
 
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Bedtime
+import dev.odak.ui.TintedCard
+import dev.odak.ui.IconTile
 import dev.odak.R
 import dev.odak.tr
 import androidx.compose.foundation.background
@@ -89,15 +93,16 @@ fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
 
         state.schedules.forEach { sc ->
             val active = Rules.scheduleActiveUntil(sc, now) != null
-            OdakCard(padding = 16.dp, radius = 18.dp, onClick = { editing = sc }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            TintedCard(if (active) C.Mint else null, strong = active, onClick = { editing = sc }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    IconTile(if (sc.endMin <= sc.startMin) Icons.Outlined.Bedtime else Icons.Outlined.Schedule, if (active) C.Mint else if (sc.enabled) C.Lilac else C.Muted)
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(sc.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             if (active) dev.odak.ui.Badge(tr(R.string.active))
                         }
                         Text("${Stats.clock(sc.startMin)} – ${Stats.clock(sc.endMin)}",
-                            fontSize = 13.sp, color = C.Muted)
+                            fontSize = 13.sp, color = C.Text2)
                     }
                     OdakSwitch(sc.enabled, { on -> if (!app.actions.setScheduleEnabled(sc.id, on)) context.lockedToast(tr(R.string.turning_off_a_schedule)) })
                 }

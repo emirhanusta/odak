@@ -1,6 +1,12 @@
 package dev.odak.ui.screens
 
 import dev.odak.R
+import dev.odak.ui.grow
+import dev.odak.ui.columnBrush
+import dev.odak.ui.changeColor
+import dev.odak.ui.barBrush
+import dev.odak.ui.TintedCard
+import dev.odak.ui.HourBars
 import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,7 +47,6 @@ import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
 import dev.odak.core.AppReport
 import dev.odak.core.AppStats
-import dev.odak.core.InsightKind
 import dev.odak.core.Period
 import dev.odak.core.Stats
 import dev.odak.data.OdakState
@@ -104,14 +109,13 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
         }
 
         // Toplam ve çubuklar
-        OdakCard {
-            Text(if (r.period == Period.DAY) tr(R.string.today) else tr(R.string.daily_average), fontSize = 13.sp, color = C.Muted)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(Stats.duration(if (r.period == Period.DAY) r.totalMs else r.avgPerDayMs).ifEmpty { tr(R.string.n_0_min) },
-                    fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        TintedCard(changeColor(r.change), strong = true, radius = 24.dp, padding = 20.dp) {
+            Text(if (r.period == Period.DAY) tr(R.string.today) else tr(R.string.daily_average), fontSize = 13.sp, color = C.Text2)
+            Column {
+                Text(Stats.duration(if (r.period == Period.DAY) r.totalMs else r.avgPerDayMs).ifEmpty { tr(R.string.n_0_min) }, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold)
                 r.change?.let {
-                    Text((if (it <= 0) "↓ " else "↑ ") + tr(R.string.percent, kotlin.math.abs(it)) + " " + r.changeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                        color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
+                    Text((if (it <= 0) "↓ " else "↑ ") + tr(R.string.percent, kotlin.math.abs(it)) + " " + r.changeLabel, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold, color = changeColor(it))
                 }
             }
             if (r.period != Period.DAY) Text(tr(R.string.in_total_used_on_days, Stats.duration(r.totalMs).ifEmpty { tr(R.string.n_0_min) }, r.daysUsed, r.dayCount),
@@ -134,7 +138,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
             Tile(Modifier.weight(1f), r.avgFirstOpenMin?.let { Stats.clock(it) } ?: "–", tr(R.string.first_open_avg))
         }
 
-        SectionTitle(tr(R.string.by_hour))
+        SectionTitle(tr(R.string.by_hour), color = C.Amber)
         OdakCard {
             if (!r.hasHourly) {
                 Text(tr(R.string.no_hourly_breakdown_for_this_period), fontSize = 13.sp, color = C.Muted)
@@ -142,17 +146,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
                 Text(tr(R.string.busiest, Stats.hour(r.peakHour), Stats.hour(r.peakHour + 1)) +
                     (if (r.period == Period.DAY) "" else tr(R.string.avg)) + Stats.duration(r.hourly[r.peakHour]),
                     fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                val max = r.hourly.max().coerceAtLeast(1)
-                Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-                    r.hourly.forEachIndexed { h, v ->
-                        Box(Modifier.weight(1f).height((96 * v.toFloat() / max).coerceAtLeast(2f).dp)
-                            .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                            .background(if (h == r.peakHour && v > 0) C.Amber else if (v > 0) Color(0xFF3FA37D) else C.Border))
-                    }
-                }
-                Row { listOf("00", "06", "12", "18", "23").forEachIndexed { i, l ->
-                    Text(l, fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f), textAlign = if (i == 4) TextAlign.End else TextAlign.Start)
-                } }
+                HourBars(r.hourly, r.peakHour, C.Amber, 100.dp)
                 r.parts.chunked(2).forEach { pair ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         pair.forEach { p ->
@@ -178,7 +172,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
                     Text(Stats.DAY_SHORT[i], fontSize = 12.sp, color = C.Muted, modifier = Modifier.width(24.dp))
                     Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(C.Surface2)) {
                         if (v > 0) Box(Modifier.fillMaxWidth(v.toFloat() / max).fillMaxHeight().clip(RoundedCornerShape(5.dp))
-                            .background(if (i == top) C.Amber else C.Mint))
+                            .background(barBrush(if (i == top) C.Amber else C.Mint)))
                     }
                     Text(Stats.duration(v).ifEmpty { "–" }, fontSize = 12.sp, color = C.Text2, modifier = Modifier.width(64.dp), textAlign = TextAlign.End)
                 }
@@ -187,26 +181,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
 
         if (r.insights.isNotEmpty()) {
             SectionTitle(tr(R.string.insights))
-            r.insights.forEach { ins ->
-                val (fg, bg, glyph) = when (ins.kind) {
-                    InsightKind.UP -> Triple(C.Amber, C.AmberDark, "↑")
-                    InsightKind.DOWN -> Triple(C.Mint, C.MintDark, "↓")
-                    InsightKind.WARN -> Triple(C.Amber, C.AmberDark, "!")
-                    InsightKind.GOOD -> Triple(C.Mint, C.MintDark, "✓")
-                    InsightKind.INFO -> Triple(C.Lilac, C.LilacDark, "i")
-                }
-                OdakCard(padding = 14.dp, radius = 16.dp) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(bg), contentAlignment = Alignment.Center) {
-                            Text(glyph, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(ins.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                            Text(ins.text, fontSize = 13.sp, color = C.Muted, lineHeight = 19.sp)
-                        }
-                    }
-                }
-            }
+            r.insights.forEach { InsightCard(it) }
         }
 
         Spacer(Modifier.height(8.dp))
@@ -216,6 +191,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
 
 @Composable
 private fun Bars(r: AppReport) {
+    val g = grow()
     val max = r.bars.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
     val dense = r.bars.size > 12
     Row(Modifier.fillMaxWidth().height(140.dp), horizontalArrangement = Arrangement.spacedBy(if (dense) 2.dp else 6.dp),
@@ -226,9 +202,9 @@ private fun Bars(r: AppReport) {
                     Text(if (b.ms > 0) Stats.shortDuration(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
                     Spacer(Modifier.height(4.dp))
                 }
-                Box(Modifier.fillMaxWidth().height((112 * b.ms.toFloat() / max).coerceAtLeast(2f).dp)
+                Box(Modifier.fillMaxWidth().height((112 * b.ms.toFloat() / max * g).coerceAtLeast(2f).dp)
                     .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                    .background(if (b.ms == max && b.ms > 0) C.Amber else if (b.ms > 0) C.Mint else C.Border))
+                    .background(columnBrush(if (b.ms == max && b.ms > 0) C.Amber else if (b.ms > 0) C.Mint else C.Border)))
             }
         }
     }

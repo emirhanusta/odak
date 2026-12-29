@@ -1,21 +1,14 @@
 package dev.odak.ui.screens
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingDown
@@ -27,25 +20,26 @@ import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.R
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.CheckCircle
+import dev.odak.ui.changeColor
+import dev.odak.ui.TintedCard
+import dev.odak.ui.SectionTitle
+import dev.odak.ui.PercentRing
+import dev.odak.ui.IconTile
+import dev.odak.ui.HourBars
+import dev.odak.ui.CompareBars
 import dev.odak.core.Insight
 import dev.odak.core.InsightKind
 import dev.odak.core.InsightTopic
@@ -88,26 +82,22 @@ internal fun InsightsSection(r: StatsReport, filter: InsightFilter, onFilter: (I
         shown.forEach { InsightCard(it) }
         return
     }
-    Group(InsightFilter.GOOD.label, C.Mint, shown.filter { it.kind in InsightFilter.GOOD.kinds })
-    Group(InsightFilter.ATTENTION.label, C.Amber, shown.filter { it.kind in InsightFilter.ATTENTION.kinds })
-    Group(tr(R.string.good_to_know), C.Lilac, shown.filter { it.kind == InsightKind.INFO })
-}
-
-@Composable
-private fun Group(title: String, color: Color, items: List<Insight>) {
-    if (items.isEmpty()) return
-    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = C.Text2, letterSpacing = 0.3.sp)
+    listOf(
+        Triple(InsightFilter.GOOD.label, C.Mint, InsightFilter.GOOD.kinds),
+        Triple(InsightFilter.ATTENTION.label, C.Amber, InsightFilter.ATTENTION.kinds),
+        Triple(tr(R.string.good_to_know), C.Lilac, setOf(InsightKind.INFO)),
+    ).forEach { (title, color, kinds) ->
+        val items = shown.filter { it.kind in kinds }
+        if (items.isNotEmpty()) SectionTitle(title, color = color)
+        items.forEach { InsightCard(it) }
     }
-    items.forEach { InsightCard(it) }
 }
 
 /** Dönemin sonucu: önceki döneme göre ne kadar az ya da fazla. */
 @Composable
 private fun SummaryHero(r: StatsReport) {
     val change = r.totalChange
-    val color = if (change == null) C.Lilac else if (change <= 0) C.Mint else C.Amber
+    val color = changeColor(change)
     TintedCard(color, strong = true, radius = 24.dp, padding = 20.dp) {
         Text(when (r.period) {
             Period.DAY -> tr(R.string.vs_the_same_time_yesterday_title)
@@ -132,7 +122,7 @@ private fun SummaryHero(r: StatsReport) {
 }
 
 @Composable
-private fun InsightCard(i: Insight) {
+internal fun InsightCard(i: Insight) {
     val color = when (i.kind) {
         InsightKind.UP, InsightKind.WARN -> C.Amber
         InsightKind.DOWN, InsightKind.GOOD -> C.Mint
@@ -142,11 +132,9 @@ private fun InsightCard(i: Insight) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val pkg = i.pkg
             if (pkg != null) AppIcon(pkg, 42.dp)
-            else Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(color.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Icon(icon(i), null, tint = color, modifier = Modifier.size(22.dp))
-            }
+            else IconTile(icon(i), color)
             Text(i.title, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            (i.visual as? InsightVisual.Ring)?.let { Ring(it.percent, color) }
+            (i.visual as? InsightVisual.Ring)?.let { PercentRing(it.percent, color) }
         }
         when (val v = i.visual) {
             is InsightVisual.Compare -> CompareBars(v.before, v.now, v.beforeText, v.nowText, color)
@@ -165,67 +153,12 @@ private fun icon(i: Insight): ImageVector = when (i.topic) {
     InsightTopic.REBOUND -> Icons.Outlined.Replay
     InsightTopic.FOCUS -> Icons.Outlined.CenterFocusStrong
     InsightTopic.UNLOCK -> Icons.Outlined.LockOpen
-    InsightTopic.APP ->
-        if (i.kind == InsightKind.UP) Icons.AutoMirrored.Outlined.TrendingUp else Icons.AutoMirrored.Outlined.TrendingDown
-    InsightTopic.OTHER -> Icons.Outlined.Info
-}
-
-/** Sol üstten hafifçe renklenen, ince çerçeveli kart. */
-@Composable
-private fun TintedCard(color: Color, strong: Boolean = false, radius: Dp = 20.dp, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(radius)
-    Column(
-        Modifier.fillMaxWidth().clip(shape).background(C.Surface)
-            .background(Brush.linearGradient(listOf(color.copy(alpha = if (strong) 0.26f else 0.09f), Color.Transparent)))
-            .border(1.dp, Brush.linearGradient(listOf(color.copy(alpha = if (strong) 0.45f else 0.25f), C.Line)), shape)
-            .padding(padding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        content = content,
-    )
-}
-
-/** Kart açılırken grafiklerin 0'dan dolması için 0..1. */
-@Composable
-private fun grow(): Float {
-    val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { a.animateTo(1f, tween(450, easing = FastOutSlowInEasing)) }
-    return a.value
-}
-
-/** Önceki dönem ile şimdiki, aynı ölçekte iki çubuk. */
-@Composable
-private fun CompareBars(before: Long, now: Long, beforeText: String, nowText: String, color: Color) {
-    val max = maxOf(before, now, 1)
-    val g = grow()
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Triple(tr(R.string.before), before to beforeText, false), Triple(tr(R.string.now), now to nowText, true)).forEach { (label, v, current) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(label, fontSize = 12.sp, color = C.Muted, maxLines = 1, modifier = Modifier.width(46.dp))
-                Box(Modifier.weight(1f)) {
-                    Box(Modifier.fillMaxWidth((v.first.toFloat() / max * g).coerceAtLeast(0.03f)).height(10.dp).clip(CircleShape).background(
-                        if (current) Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color)) else Brush.horizontalGradient(listOf(C.Muted.copy(alpha = 0.35f), C.Muted.copy(alpha = 0.5f)))))
-                }
-                Text(v.second, fontSize = 13.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
-                    color = if (current) C.Text else C.Muted, textAlign = TextAlign.End, modifier = Modifier.width(76.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun HourBars(values: List<Long>, peak: Int, color: Color) {
-    val max = values.max().coerceAtLeast(1)
-    val g = grow()
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().height(52.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-            values.forEachIndexed { h, v ->
-                Box(Modifier.weight(1f).height((52 * v.toFloat() / max * g).coerceAtLeast(3f).dp).clip(RoundedCornerShape(3.dp))
-                    .background(if (h == peak) color else color.copy(alpha = if (v > 0) 0.28f else 0.10f)))
-            }
-        }
-        Row {
-            listOf("00", "06", "12", "18").forEach { Text(it, fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f)) }
-        }
+    InsightTopic.APP, InsightTopic.OTHER -> when (i.kind) {
+        InsightKind.UP -> Icons.AutoMirrored.Outlined.TrendingUp
+        InsightKind.DOWN -> Icons.AutoMirrored.Outlined.TrendingDown
+        InsightKind.WARN -> Icons.Outlined.ErrorOutline
+        InsightKind.GOOD -> Icons.Outlined.CheckCircle
+        InsightKind.INFO -> Icons.Outlined.Info
     }
 }
 
@@ -240,15 +173,5 @@ private fun DayDots(hits: List<Boolean>, labels: List<String>, color: Color) {
                 if (named) Text(labels[i], fontSize = 11.sp, color = if (hit) C.Text2 else C.Muted)
             }
         }
-    }
-}
-
-@Composable
-private fun Ring(percent: Int, color: Color) {
-    val g = grow()
-    Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(progress = { percent / 100f * g }, modifier = Modifier.size(54.dp), color = color, trackColor = C.Border,
-            strokeWidth = 5.dp, strokeCap = StrokeCap.Round, gapSize = 0.dp)
-        Text(tr(R.string.percent, percent), fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }

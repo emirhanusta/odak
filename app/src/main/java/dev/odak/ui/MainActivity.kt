@@ -1,5 +1,8 @@
 package dev.odak.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import dev.odak.R
 import dev.odak.tr
 import android.app.Activity
@@ -189,7 +192,10 @@ internal fun BottomBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(t.icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+                    Box(Modifier.size(width = 52.dp, height = 28.dp).clip(RoundedCornerShape(14.dp))
+                        .background(if (t == selected) C.Mint.copy(alpha = 0.16f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Icon(t.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+                    }
                     Text(t.label, fontSize = 11.sp, color = color)
                 }
             }

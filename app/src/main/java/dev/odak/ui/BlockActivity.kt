@@ -1,8 +1,10 @@
 package dev.odak.ui
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import dev.odak.R
 import dev.odak.tr
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import android.content.Intent
@@ -128,7 +130,13 @@ internal fun BlockScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF0B0D12)).safeDrawingPadding().padding(horizontal = 28.dp, vertical = 32.dp),
+        Modifier.fillMaxSize().background(Color(0xFF0B0D12))
+            // Simgenin arkasından yayılan hafif turuncu ışık.
+            .drawBehind {
+                val center = Offset(size.width / 2, size.height * 0.16f)
+                drawCircle(Brush.radialGradient(listOf(C.Amber.copy(alpha = 0.22f), Color.Transparent), center, size.width * 0.75f), size.width * 0.75f, center)
+            }
+            .safeDrawingPadding().padding(horizontal = 28.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
@@ -159,15 +167,15 @@ internal fun BlockScreen(
             } else ""
             Text(title + untilText, fontSize = 15.sp, color = C.Muted, textAlign = TextAlign.Center)
         }
-        OdakCard(color = Color(0xFF151A21), radius = 18.dp) {
+        TintedCard(C.Lilac, padding = 18.dp) {
             Text(state.messageText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151A21)).padding(14.dp)) {
+            Column(Modifier.weight(1f).panel(16.dp).padding(14.dp)) {
                 Text("$attempts", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Amber)
                 Text(tr(R.string.attempts_today), fontSize = 12.sp, color = C.Muted)
             }
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151A21)).padding(14.dp)) {
+            Column(Modifier.weight(1f).panel(16.dp).padding(14.dp)) {
                 Text(if (until > now) Stats.duration(until - now) else "–", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(tr(R.string.until_the_block_ends), fontSize = 12.sp, color = C.Muted)
             }
@@ -179,16 +187,14 @@ internal fun BlockScreen(
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr(R.string.instead), fontSize = 13.sp, color = C.Muted)
                 suggestions.forEach { p ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.MintDark)
-                            .clickable { onOpen(p) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    TintedCard(C.Mint, strong = true, padding = 14.dp, onClick = { onOpen(p) }) { Row(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AppIcon(p, 40.dp)
                         Text(tr(R.string.open, app.catalog.label(p)), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.Mint,
                             modifier = Modifier.weight(1f))
                         Text("›", fontSize = 22.sp, color = C.Mint)
-                    }
+                    } }
                 }
             }
         }

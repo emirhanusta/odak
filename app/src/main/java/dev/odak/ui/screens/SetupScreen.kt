@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import dev.odak.core.Permissions
 import dev.odak.service.OdakAdminReceiver
-import dev.odak.ui.OdakCard
+import dev.odak.ui.TintedCard
 import dev.odak.ui.PrimaryButton
 import dev.odak.ui.theme.C
 
@@ -118,7 +118,7 @@ fun SetupScreen(resume: Int, requestVpn: () -> Unit, onDone: () -> Unit) {
         }
 
         if (Permissions.privateDnsStrict(context)) {
-            OdakCard(color = C.AmberDark, padding = 14.dp, radius = 16.dp) {
+            TintedCard(C.Amber) {
                 Text(tr(R.string.private_dns_is_set_to_a),
                     fontSize = 13.sp, color = C.Text, lineHeight = 18.sp)
             }
@@ -136,8 +136,8 @@ fun SetupScreen(resume: Int, requestVpn: () -> Unit, onDone: () -> Unit) {
 private fun Step(
     n: Int, title: String, text: String, done: Boolean, action: String, optional: Boolean = false, onClick: () -> Unit,
 ) {
-    OdakCard(padding = 16.dp, radius = 18.dp) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    TintedCard(if (done) C.Mint else null) {
+        Row(verticalAlignment = if (done) Alignment.CenterVertically else Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
                 Modifier.size(28.dp).clip(CircleShape).background(if (done) C.Mint else C.Surface2),
                 contentAlignment = Alignment.Center,

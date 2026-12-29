@@ -458,4 +458,6 @@
     <string name="n_5_minutes_more">5 dakika artır</string>
     <string name="ends_at">Bitiş: %1$s</string>
     <string name="strict_mode_is_on_this_session">Sıkı mod açık: bu oturum süresi dolana kadar kilitli kalır.</string>
+    <string name="yesterday_label">Dün</string>
+    <string name="none_yet">henüz yok</string>
 </resources>

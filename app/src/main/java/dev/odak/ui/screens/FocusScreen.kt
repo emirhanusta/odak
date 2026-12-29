@@ -1,5 +1,13 @@
 package dev.odak.ui.screens
 
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.CheckCircle
+import dev.odak.ui.panel
+import dev.odak.ui.TintedCard
+import dev.odak.ui.IconTile
 import dev.odak.core.Stats
 import dev.odak.R
 import dev.odak.tr
@@ -87,11 +95,12 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
 
         if (f == null) {
             // Oturum bitti
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (last?.completed == true) tr(R.string.session_complete) else tr(R.string.session_ended), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            val done = last?.completed == true
+            TintedCard(if (done) C.Mint else C.Lilac, strong = true, radius = 24.dp, padding = 20.dp) {
+                IconTile(if (done) Icons.Outlined.CheckCircle else Icons.Outlined.Schedule, if (done) C.Mint else C.Lilac, 52.dp)
+                Text(if (done) tr(R.string.session_complete) else tr(R.string.session_ended), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 last?.let {
-                    Text(trn(R.plurals.you_focused_for_minutes, (it.endedAt - it.startAt) / 60_000), color = C.Muted, fontSize = 15.sp)
+                    Text(trn(R.plurals.you_focused_for_minutes, (it.endedAt - it.startAt) / 60_000), color = C.Text2, fontSize = 15.sp)
                 }
             }
             PrimaryButton(tr(R.string.go_to_home_screen), onClick = onBack)
@@ -114,8 +123,12 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
                     val inset = stroke / 2
                     val arcSize = Size(size.width - stroke, size.height - stroke)
                     drawArc(C.Surface2, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                    drawArc(C.Mint, -90f, 360f * (1f - progress), false, Offset(inset, inset), arcSize,
-                        style = Stroke(stroke, cap = StrokeCap.Round))
+                    // Halkanın içinden dışa yayılan hafif ışık.
+                    drawCircle(Brush.radialGradient(listOf(C.Mint.copy(alpha = 0.16f), Color.Transparent)))
+                    rotate(-90f) {
+                        drawArc(Brush.sweepGradient(0f to C.Mint.copy(alpha = 0.55f), 0.94f to C.Mint, 1f to C.Mint.copy(alpha = 0.55f)), 0f, 360f * (1f - progress), false,
+                            Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                    }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(Stats.countdown(left), fontSize = if (left >= 3_600_000) 46.sp else 56.sp, fontWeight = FontWeight.Bold)
@@ -143,7 +156,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
 @Composable
 private fun Stat(modifier: Modifier, value: String, label: String, amber: Boolean = false) {
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(12.dp),
+        modifier.panel(16.dp).padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (amber) C.Amber else C.Text)

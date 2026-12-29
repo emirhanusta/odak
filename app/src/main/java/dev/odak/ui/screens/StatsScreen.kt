@@ -1,6 +1,12 @@
 package dev.odak.ui.screens
 
 import dev.odak.R
+import dev.odak.ui.grow
+import dev.odak.ui.columnBrush
+import dev.odak.ui.changeColor
+import dev.odak.ui.TintedCard
+import dev.odak.ui.IconTile
+import dev.odak.ui.HourBars
 import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -145,7 +150,7 @@ private fun GeneralSection(r: StatsReport, since: SinceInstall?) {
     }
 
     if (since != null) {
-        SectionTitle(tr(R.string.since_odak))
+        SectionTitle(tr(R.string.since_odak), color = if (since.change <= 0) C.Mint else C.Amber)
         SinceInstallCard(since)
     }
 
@@ -177,7 +182,7 @@ private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Uni
                 AppIcon(a.pkg, 38.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row {
-                        Text(a.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(a.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
                         Text(Stats.duration(a.ms) + perDay(r), fontSize = 13.sp, color = C.Text2)
                     }
                     ProgressLine(a.ms.toFloat() / max, C.Palette[i % C.Palette.size], 5.dp)
@@ -224,13 +229,13 @@ private fun perDay(r: StatsReport) = if (r.period == Period.DAY) "" else tr(R.st
 
 @Composable
 private fun TotalCard(r: StatsReport) {
-    OdakCard {
-        Text(r.totalLabel, fontSize = 13.sp, color = C.Muted)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(Stats.duration(r.totalMs).ifEmpty { tr(R.string.n_0_min) }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+    TintedCard(changeColor(r.totalChange), strong = true, radius = 24.dp, padding = 20.dp) {
+        Text(r.totalLabel, fontSize = 13.sp, color = C.Text2)
+        Column {
+            Text(Stats.duration(r.totalMs).ifEmpty { tr(R.string.n_0_min) }, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold)
             r.totalChange?.let {
-                Text((if (it <= 0) "↓ " else "↑ ") + tr(R.string.percent, kotlin.math.abs(it)) + " " + r.changeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                    color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
+                Text((if (it <= 0) "↓ " else "↑ ") + tr(R.string.percent, kotlin.math.abs(it)) + " " + r.changeLabel, fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold, color = changeColor(it))
             }
         }
         val max = r.bars.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
@@ -266,6 +271,7 @@ private fun dur(ms: Long) = Stats.duration(ms).ifEmpty { tr(R.string.n_0_min) }
 
 @Composable
 private fun Bars(bars: List<Bar>, height: Int, color: (Bar) -> Color) {
+    val g = grow()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val max = bars.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
         Row(Modifier.fillMaxWidth().height(height.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
@@ -274,9 +280,9 @@ private fun Bars(bars: List<Bar>, height: Int, color: (Bar) -> Color) {
                     Text(if (b.ms > 0) Stats.shortDuration(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
                     Spacer(Modifier.height(4.dp))
                     Box(
-                        Modifier.width(26.dp).height(((height - 32) * b.ms.toFloat() / max).coerceAtLeast(3f).dp)
+                        Modifier.width(26.dp).height(((height - 32) * b.ms.toFloat() / max * g).coerceAtLeast(3f).dp)
                             .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp))
-                            .background(color(b)),
+                            .background(columnBrush(color(b))),
                     )
                 }
             }
@@ -290,32 +296,17 @@ private fun Bars(bars: List<Bar>, height: Int, color: (Bar) -> Color) {
 
 @Composable
 private fun HourlyCard(r: StatsReport) {
-    OdakCard {
+    TintedCard(C.Amber, strong = true, radius = 24.dp, padding = 18.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(C.AmberDark), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Outlined.TrendingUp, null, tint = C.Amber, modifier = Modifier.size(20.dp))
-            }
+            IconTile(Icons.AutoMirrored.Outlined.TrendingUp, C.Amber)
             Column {
-                Text(tr(R.string.busiest_hour), fontSize = 12.sp, color = C.Muted)
+                Text(tr(R.string.busiest_hour), fontSize = 12.sp, color = C.Text2)
                 Text("${Stats.hour(r.peakHour)} – ${Stats.hour(r.peakHour + 1)} · " +
                     (if (r.period == Period.DAY) "" else tr(R.string.avg)) + Stats.duration(r.hourly[r.peakHour]).ifEmpty { tr(R.string.n_0_min) },
                     fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        val max = r.hourly.max().coerceAtLeast(1)
-        Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
-            r.hourly.forEachIndexed { h, v ->
-                Box(
-                    Modifier.weight(1f).height((104 * v.toFloat() / max).coerceAtLeast(2f).dp)
-                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                        .background(if (h == r.peakHour && v > 0) C.Amber else if (v > 0) Color(0xFF3FA37D) else C.Border),
-                )
-            }
-        }
-        Row { listOf("00", "06", "12", "18", "23").forEachIndexed { i, l ->
-            Text(l, fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f),
-                textAlign = if (i == 4) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start)
-        } }
+        HourBars(r.hourly, r.peakHour, C.Amber, 110.dp)
         r.parts.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { p ->

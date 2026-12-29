@@ -1,5 +1,11 @@
 package dev.odak.ui.screens
 
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Lock
+import dev.odak.ui.IconTile
 import android.app.LocaleManager
 import android.os.LocaleList
 import dev.odak.ui.Segmented
@@ -73,9 +79,11 @@ fun SettingsScreen(
         Text(tr(R.string.settings), style = MaterialTheme.typography.headlineMedium)
         ListCard {
             ListRow(tr(R.string.strict_mode), if (state.strict.enabled) tr(R.string.on) else tr(R.string.off_2),
-                textColor = if (state.strict.enabled) C.Mint else C.Muted, onClick = onStrict)
+                textColor = if (state.strict.enabled) C.Mint else C.Muted, onClick = onStrict,
+                leading = { IconTile(Icons.Outlined.Lock, if (state.strict.enabled) C.Mint else C.Muted, 40.dp) })
             RowDivider()
-            ListRow(tr(R.string.block_screen), tr(R.string.your_message_and_suggested_apps), onClick = onBlockScreen)
+            ListRow(tr(R.string.block_screen), tr(R.string.your_message_and_suggested_apps), onClick = onBlockScreen,
+                leading = { IconTile(Icons.Outlined.PhoneAndroid, C.Lilac, 40.dp) })
         }
         ListCard {
             SwitchRow(
@@ -83,6 +91,7 @@ fun SettingsScreen(
                 if (privateDns) tr(R.string.not_working_set_the_phones_private)
                 else tr(R.string.blocks_sites_in_every_browser_a),
                 state.siteFilterEnabled,
+                leading = { IconTile(Icons.Outlined.Language, if (state.siteFilterEnabled) C.Mint else C.Muted, 40.dp) },
             ) { on ->
                 when {
                     on -> requestVpn()
@@ -94,13 +103,15 @@ fun SettingsScreen(
                 }
             }
             RowDivider()
-            SwitchRow(tr(R.string.hide_site_names), tr(R.string.blocked_sites_and_words_are_shown), state.hideSiteNames) { on ->
+            SwitchRow(tr(R.string.hide_site_names), tr(R.string.blocked_sites_and_words_are_shown), state.hideSiteNames,
+                leading = { IconTile(Icons.Outlined.VisibilityOff, if (state.hideSiteNames) C.Mint else C.Muted, 40.dp) }) { on ->
                 app.store.update { it.copy(hideSiteNames = on) }
             }
         }
         ListCard {
             ListRow(tr(R.string.permissions), if (needsSetup) tr(R.string.a_permission_is_missing) else tr(R.string.all_required_permissions_granted),
-                textColor = if (needsSetup) C.Amber else C.Muted, onClick = onSetup)
+                textColor = if (needsSetup) C.Amber else C.Muted, onClick = onSetup,
+                leading = { IconTile(Icons.Outlined.VerifiedUser, if (needsSetup) C.Amber else C.Mint, 40.dp) })
         }
         LanguageSection()
         Spacer(Modifier.height(8.dp))

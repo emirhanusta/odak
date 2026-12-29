@@ -1,6 +1,13 @@
 package dev.odak.ui.screens
 
 import dev.odak.R
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Shield
+import dev.odak.ui.TintedCard
+import dev.odak.ui.IconTile
 import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,7 +83,7 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: B
         Text(tr(R.string.blocks), style = MaterialTheme.typography.headlineMedium)
         Segmented(listOf(tr(R.string.always), tr(R.string.during_focus_2)), if (focusOnly) 1 else 0) { focusOnly = it == 1 }
         if (focusOnly) FocusHeader(state, now, onSchedules)
-        else Text(tr(R.string.everything_on_this_list_is_blocked), fontSize = 13.sp, color = C.Muted)
+        else ListHeader(Icons.Outlined.Shield, C.Mint, tr(R.string.everything_on_this_list_is_blocked))
         AppsSection(state, now, focusOnly) { onApps(focusOnly) }
         SitesSection(state, focusOnly, requestVpn)
         FeedsSection(state, focusOnly)
@@ -88,18 +95,27 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: B
 @Composable
 private fun FocusHeader(state: OdakState, now: Long, onSchedules: () -> Unit) {
     val until = Rules.blockEndsAt(state, now)
-    Text(
-        if (until != null) tr(R.string.this_list_is_blocked_right_now, dayAndClock(until))
-        else tr(R.string.this_list_is_open_right_now),
-        fontSize = 13.sp, color = if (until != null) C.Mint else C.Muted, lineHeight = 18.sp,
-    )
     val on = state.schedules.filter { it.enabled }
-    ListCard {
-        ListRow(
-            tr(R.string.schedules),
-            if (on.isEmpty()) tr(R.string.block_this_list_automatically_at_set) else tr(R.string.also_blocked_during) + on.joinToString(", ") { it.name },
-            onClick = onSchedules,
-        )
+    ListHeader(
+        Icons.Outlined.Schedule, if (until != null) C.Mint else null,
+        if (until != null) tr(R.string.this_list_is_blocked_right_now, dayAndClock(until)) else tr(R.string.this_list_is_open_right_now),
+        tr(R.string.schedules) + ": " + if (on.isEmpty()) tr(R.string.none_yet) else on.joinToString(", ") { it.name },
+        onSchedules,
+    )
+}
+
+/** Listenin ne zaman geçerli olduğunu söyleyen kart; renkliyse engel şu an çalışıyor. */
+@Composable
+private fun ListHeader(icon: ImageVector, color: Color?, title: String, text: String? = null, onClick: (() -> Unit)? = null) {
+    TintedCard(color, strong = color != null, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconTile(icon, color ?: C.Muted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+                if (text != null) Text(text, fontSize = 13.sp, lineHeight = 18.sp, color = C.Text2)
+            }
+            if (onClick != null) Text("›", fontSize = 20.sp, color = C.Muted)
+        }
     }
 }
 
@@ -119,7 +135,7 @@ private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, onApps:
     val pkgs = remember(state.blockedApps, state.focusApps, focusOnly) { sorted(state.blockedApps.filter { (it in state.focusApps) == focusOnly }) }
     val limited = remember(state.blockedApps, state.limits) { sorted(state.limits.keys - state.blockedApps) }
     val closed = !focusOnly || Rules.blockingActive(state, now)
-    SectionTitle(tr(R.string.apps))
+    SectionTitle(tr(R.string.apps), color = C.Mint)
     ListCard {
         pkgs.forEach { pkg ->
             ListRow(
@@ -135,7 +151,7 @@ private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, onApps:
     }
     // Limit iki listeden de bağımsızdır: uygulama limit dolana kadar açılır.
     if (limited.isNotEmpty()) {
-        SectionTitle(tr(R.string.with_a_limit_only))
+        SectionTitle(tr(R.string.with_a_limit_only), color = C.Amber)
         ListCard {
             limited.forEachIndexed { i, pkg ->
                 if (i > 0) RowDivider()
@@ -164,7 +180,7 @@ private fun SitesSection(state: OdakState, focusOnly: Boolean, requestVpn: () ->
         draft = ""
     }
 
-    SectionTitle(tr(R.string.sites_and_words))
+    SectionTitle(tr(R.string.sites_and_words), color = C.Mint)
     OdakCard(padding = 16.dp, radius = 18.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -231,7 +247,7 @@ private fun FeedsSection(state: OdakState, focusOnly: Boolean) {
         ShortForm.entries.filter { sf -> sf.key in state.shortsBlocked || sf.packages.any { app.catalog.isInstalled(it) } }
     }
     if (feeds.isEmpty()) return
-    SectionTitle(tr(R.string.short_videos_and_feeds))
+    SectionTitle(tr(R.string.short_videos_and_feeds), color = C.Mint)
     ListCard {
         feeds.forEachIndexed { i, sf ->
             if (i > 0) RowDivider()

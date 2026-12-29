@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -199,10 +198,12 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, textAlign = TextAlign.Center) }
 }
 
+/** Bölüm başlığı; nokta, bölümün anlamını taşıyan renktedir. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+fun SectionTitle(text: String, modifier: Modifier = Modifier, color: Color = C.Lilac, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = C.Text2, letterSpacing = 0.3.sp, modifier = Modifier.weight(1f))
         trailing()
     }
 }
@@ -223,7 +224,7 @@ fun ProgressLine(fraction: Float, color: Color, height: Dp = 6.dp) {
     Box(Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(height / 2)).background(C.Border)) {
         Box(
             Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).clip(RoundedCornerShape(height / 2))
-                .background(color),
+                .background(barBrush(color)),
         )
     }
 }

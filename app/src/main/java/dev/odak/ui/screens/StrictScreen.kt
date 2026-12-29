@@ -1,15 +1,14 @@
 package dev.odak.ui.screens
 
+import dev.odak.ui.TintedCard
+import dev.odak.ui.IconTile
 import dev.odak.core.Stats
 import dev.odak.R
 import dev.odak.tr
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,12 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -36,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -48,7 +44,6 @@ import dev.odak.data.EscapeMode
 import dev.odak.data.OdakState
 import dev.odak.data.StrictConfig
 import dev.odak.service.OdakAdminReceiver
-import dev.odak.ui.OdakCard
 import dev.odak.ui.OdakSwitch
 import dev.odak.ui.PrimaryButton
 import dev.odak.ui.SecondaryButton
@@ -90,18 +85,9 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
     ) {
         SubHeader(tr(R.string.strict_mode), onBack)
 
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                .background(if (s.enabled) androidx.compose.ui.graphics.Color(0xFF13261F) else C.Surface)
-                .border(1.dp, if (s.enabled) androidx.compose.ui.graphics.Color(0xFF24523F) else C.Line, RoundedCornerShape(20.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+        TintedCard(if (s.enabled) C.Mint else null, strong = s.enabled, radius = 24.dp, padding = 18.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(
-                    Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(if (s.enabled) C.Mint else C.Border),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Outlined.Lock, null, tint = if (s.enabled) C.Bg else C.Muted) }
+                IconTile(Icons.Outlined.Lock, if (s.enabled) C.Mint else C.Muted, 48.dp)
                 Column(Modifier.weight(1f)) {
                     Text(if (s.enabled) tr(R.string.strict_mode_on_2) else tr(R.string.strict_mode_off), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(
@@ -109,7 +95,7 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
                             locked -> tr(R.string.cannot_be_loosened_until_the_active)
                             s.enabled -> tr(R.string.the_locks_apply_once_a_session)
                             else -> tr(R.string.you_can_change_your_rules_at)
-                        }, fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp,
+                        }, fontSize = 13.sp, color = C.Text2, lineHeight = 18.sp,
                     )
                 }
                 OdakSwitch(s.enabled, { on -> if (!app.actions.setStrictEnabled(on)) context.lockedToast(tr(R.string.turning_off_strict_mode)) })
@@ -121,7 +107,7 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
 
         if (locked) EscapePanel(state, now)
 
-        SectionTitle(tr(R.string.emergency_unlock))
+        SectionTitle(tr(R.string.emergency_unlock), color = C.Amber)
         val modes = listOf(EscapeMode.NONE, EscapeMode.WAIT, EscapeMode.TYPE)
         Segmented(listOf(tr(R.string.none), tr(R.string.wait_10_min), tr(R.string.type_a_text)), modes.indexOf(s.escape)) { i ->
             change(tr(R.string.making_the_unlock_easier)) { it.copy(escape = modes[i]) }
@@ -148,16 +134,13 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
             }
         }
 
-        OdakCard(padding = 14.dp, radius = 16.dp, onClick = if (adminOn) null else ({
+        TintedCard(if (adminOn) C.Mint else C.Amber, onClick = if (adminOn) null else ({
             context.startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, ComponentName(context, OdakAdminReceiver::class.java))
                 .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, tr(R.string.keeps_odak_from_being_uninstalled_while)))
         })) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (adminOn) C.MintDark else C.AmberDark),
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.VerifiedUser, null, tint = if (adminOn) C.Mint else C.Amber, modifier = Modifier.size(20.dp))
-                }
+                IconTile(Icons.Outlined.VerifiedUser, if (adminOn) C.Mint else C.Amber)
                 Column(Modifier.weight(1f)) {
                     Text(if (adminOn) tr(R.string.uninstall_protection_on) else tr(R.string.uninstall_protection_off), fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(if (adminOn) tr(R.string.with_the_device_admin_permission_the)
@@ -180,7 +163,7 @@ private fun LockRow(title: String, value: Boolean, onChange: (Boolean) -> Unit) 
 private fun EscapePanel(state: OdakState, now: Long) {
     val app = OdakApp.instance
     val context = LocalContext.current
-    OdakCard(color = C.AmberDark) {
+    TintedCard(C.Amber, spacing = 12.dp, padding = 18.dp) {
         Text(tr(R.string.unlock_now), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         when (state.strict.escape) {
             EscapeMode.NONE -> Text(tr(R.string.unlocking_is_off_the_locks_lift),

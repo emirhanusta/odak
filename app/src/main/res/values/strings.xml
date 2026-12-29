@@ -459,4 +459,6 @@
     <string name="n_5_minutes_more">5 minutes more</string>
     <string name="ends_at">Ends at %1$s</string>
     <string name="strict_mode_is_on_this_session">Strict mode is on: this session stays locked until it ends.</string>
+    <string name="yesterday_label">Yesterday</string>
+    <string name="none_yet">none yet</string>
 </resources>

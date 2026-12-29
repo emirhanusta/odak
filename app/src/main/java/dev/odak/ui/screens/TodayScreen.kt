@@ -1,6 +1,10 @@
 package dev.odak.ui.screens
 
 import dev.odak.R
+import dev.odak.ui.changeColor
+import dev.odak.ui.TintedCard
+import dev.odak.ui.IconTile
+import dev.odak.ui.CompareBars
 import dev.odak.tr
 import dev.odak.trn
 import androidx.compose.foundation.background
@@ -47,8 +51,6 @@ import dev.odak.data.AppLimit
 import dev.odak.data.DaySummary
 import dev.odak.data.OdakState
 import dev.odak.ui.AppIcon
-import dev.odak.ui.ListCard
-import dev.odak.ui.ListRow
 import dev.odak.ui.OdakCard
 import dev.odak.ui.PrimaryButton
 import dev.odak.ui.ProgressLine
@@ -66,7 +68,7 @@ import java.time.temporal.ChronoUnit
 import android.text.format.DateFormat
 import dev.odak.appLocale
 
-private data class TodayUsage(val day: DaySummary, val change: Int?)
+private data class TodayUsage(val day: DaySummary, val change: Int?, val yesterdayMs: Long)
 
 /** Ana sayfa: engeller açık mı, bugün ne kadar kullandım, odaklanmaya başla. */
 @Composable
@@ -92,7 +94,7 @@ fun TodayScreen(
             val days = app.summaries.days(today.minusDays(1), today)
             val t = days.lastOrNull() ?: return@withContext null
             val yesterday = days.firstOrNull { it.date != today }?.hourly?.take(LocalTime.now().hour + 1)?.sum() ?: 0L
-            TodayUsage(t, if (yesterday > 0) (((t.total - yesterday).toDouble() / yesterday) * 100).toInt() else null)
+            TodayUsage(t, if (yesterday > 0) (((t.total - yesterday).toDouble() / yesterday) * 100).toInt() else null, yesterday)
         }
     }
 
@@ -117,25 +119,24 @@ fun TodayScreen(
             }
         }
 
-        if (needsSetup) OdakCard(color = C.AmberDark, onClick = onSetup, padding = 14.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = C.Amber)
+        if (needsSetup) TintedCard(C.Amber, onClick = onSetup) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                IconTile(Icons.Outlined.WarningAmber, C.Amber)
                 Text(tr(R.string.permissions_needed_for_blocking_are_missing), fontSize = 14.sp, color = C.Text)
             }
         }
 
         val (title, text) = protection(state, now)
-        ListCard {
-            ListRow(
-                title, text, onClick = onBlocks,
-                leading = {
-                    val on = title != NO_BLOCKS && title != WAITING
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (on) C.MintDark else C.Surface2),
-                        contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.Shield, null, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(22.dp))
-                    }
-                },
-            )
+        val on = title != NO_BLOCKS && title != WAITING
+        TintedCard(if (on) C.Mint else null, onClick = onBlocks) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                IconTile(Icons.Outlined.Shield, if (on) C.Mint else C.Muted)
+                Column(Modifier.weight(1f)) {
+                    Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(text, fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
+                }
+                Text("›", fontSize = 20.sp, color = C.Muted)
+            }
         }
 
         FocusCard(state, now, onFocus)
@@ -145,7 +146,7 @@ fun TodayScreen(
         val limits = state.limits.values.filter { (it.minutes > 0 || it.opens > 0) && !state.appAlwaysBlocked(it.pkg) }
         val day = usage?.day
         if (limits.isNotEmpty() && day != null) {
-            SectionTitle(tr(R.string.limits))
+            SectionTitle(tr(R.string.limits), color = C.Amber)
             OdakCard(padding = 16.dp, radius = 18.dp) {
                 limits.forEach { l -> LimitProgress(l, day) { ruleFor = l.pkg } }
             }
@@ -189,9 +190,10 @@ private fun FocusCard(state: OdakState, now: Long, onFocus: () -> Unit) {
     val f = state.focus
     if (f != null && Rules.focusActive(state, now)) {
         val left = (f.endAt - now).coerceAtLeast(0)
-        OdakCard(onClick = onFocus, color = C.MintDark) {
-            Text(tr(R.string.focus_session_running), fontSize = 13.sp, color = C.Mint)
-            Text(tr(R.string.left, Stats.countdown(left)), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        TintedCard(C.Mint, strong = true, radius = 24.dp, padding = 20.dp, spacing = 10.dp, onClick = onFocus) {
+            Text(tr(R.string.focus_session_running), fontSize = 13.sp, color = C.Text2)
+            Text(tr(R.string.left, Stats.countdown(left)), fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            ProgressLine(left.toFloat() / (f.endAt - f.startAt).coerceAtLeast(1), C.Mint, 8.dp)
         }
         return
     }
@@ -220,22 +222,25 @@ private fun FocusCard(state: OdakState, now: Long, onFocus: () -> Unit) {
 @Composable
 private fun UsageCard(usage: TodayUsage?, onStats: () -> Unit) {
     val app = OdakApp.instance
-    OdakCard(onClick = onStats) {
+    TintedCard(usage?.let { changeColor(it.change) }, strong = usage != null, radius = 24.dp, padding = 20.dp, onClick = onStats) {
         Row {
-            Text(tr(R.string.screen_time), fontSize = 13.sp, color = C.Muted, modifier = Modifier.weight(1f))
-            Text("›", fontSize = 18.sp, color = C.Muted)
+            Text(tr(R.string.screen_time), fontSize = 13.sp, color = C.Text2, modifier = Modifier.weight(1f))
+            Text("›", fontSize = 20.sp, color = C.Muted)
         }
         if (usage == null) {
             Text(if (Permissions.usageAccess(LocalContext.current)) tr(R.string.calculating) else tr(R.string.usage_access_is_needed), fontSize = 14.sp, color = C.Muted)
-            return@OdakCard
+            return@TintedCard
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(Stats.duration(usage.day.total).ifEmpty { tr(R.string.n_0_min) }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        val total = Stats.duration(usage.day.total).ifEmpty { tr(R.string.n_0_min) }
+        Column {
+            Text(total, fontSize = 44.sp, lineHeight = 50.sp, fontWeight = FontWeight.Bold)
             usage.change?.let {
-                Text(if (it <= 0) tr(R.string.less_than_yesterday, -it) else tr(R.string.more_than_yesterday, it), fontSize = 13.sp,
-                    color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
+                Text(if (it <= 0) tr(R.string.less_than_yesterday, -it) else tr(R.string.more_than_yesterday, it), fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold, color = changeColor(it))
             }
         }
+        if (usage.change != null) CompareBars(usage.yesterdayMs, usage.day.total, Stats.duration(usage.yesterdayMs), total, changeColor(usage.change),
+            tr(R.string.yesterday_label), tr(R.string.today))
         usage.day.apps.entries.filter { it.value.ms >= 60_000 }.sortedByDescending { it.value.ms }.take(3).forEach { (pkg, d) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppIcon(pkg, 24.dp)

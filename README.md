@@ -2,7 +2,7 @@
 
 <h1 align="center">Odak</h1>
 
-<p align="center"><b>Block Shorts, Reels and the "For you" feed without giving up the app.</b></p>
+<p align="center"><b>Block what distracts you, set limits and see where your time goes.</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-13%2B-5BD6A6?logo=android&logoColor=white" alt="Android 13 or later">
@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/no%20ads-no%20account-F2A65A" alt="No ads, no account">
 </p>
 
-Odak is a free app and site blocker for Android 13 and later. It takes the endless feeds out of YouTube, Instagram and X, blocks whole apps, websites and words, sets daily limits, and shows where your time goes. No account, no ads, no analytics.
+Odak is a free app and site blocker for Android 13 and later. It blocks apps, websites and words, sets daily limits, runs focus sessions and shows your screen time. It can also block just the Shorts, Reels and "For you" feeds and leave the rest of YouTube, Instagram and X working. No account, no ads, no analytics.
 
 <p align="center">
   <img src="docs/screenshots/today.png" width="180" alt="Today: active blocks, focus timer, screen time and limits">

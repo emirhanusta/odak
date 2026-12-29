@@ -27,7 +27,12 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsDisplayed
 import dev.odak.core.Period
+import dev.odak.core.ShortForm
 import dev.odak.data.AppLimit
 import dev.odak.data.FocusSession
 import dev.odak.data.OdakState
@@ -138,6 +143,15 @@ class EnglishScreensTest : ScreenTestBase() {
     @Test fun todayEmpty() { render("today-empty", OdakState()) { TodayScreen(it, true, {}, {}, {}, {}, {}) }; assertEnglish() }
     @Test fun blocksAlways() { page("blocks-always", Tab.BLOCKS) { BlocksScreen(it, {}, {}, {}) } }
     @Test fun blocksFocus() { page("blocks-focus", Tab.BLOCKS, act = { tap("During focus") }) { BlocksScreen(it, {}, {}, {}) } }
+    /** Kısa video ve akış engelleri, sayfa sonuna kaydırılmış halde. */
+    @Test fun feeds() = page("feeds", Tab.BLOCKS, sample.copy(shortsBlocked = ShortForm.entries.map { it.key }.toSet()), {
+        // performScrollTo, saat elle ilerletildiği için hiç bitmiyor; parmakla kaydır.
+        repeat(3) {
+            rule.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
+            rule.mainClock.advanceTimeBy(1500)
+        }
+        rule.onNodeWithText(ShortForm.X_VIDEO_SCROLL.hint).assertIsDisplayed()
+    }) { BlocksScreen(it, {}, {}, {}) }
     @Test fun appList() { render("app-list", sample) { AppListScreen(it, false) {} }; assertEnglish() }
     /** Limit paneli, uygulamadaki gibi listenin üstünde alttan açılmış halde. */
     @Test fun appRule() = page("app-rule", Tab.BLOCKS, sample.copy(limits = mapOf(yt to AppLimit(yt, 30, 10)))) {

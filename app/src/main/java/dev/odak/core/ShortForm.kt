@@ -20,6 +20,8 @@ enum class ShortForm(
     val tabTexts: List<Pair<String, String>> = emptyList(),
     /** Tam ekran video sayfalayıcısının etiketi: ilk video izlenir, başka videoya kaydırılınca geri çıkılır. */
     val pagerTag: String? = null,
+    /** Bu sürümde sunuluyor mu? */
+    val available: Boolean = true,
     private val hintText: (String) -> String = { tr(R.string.itself_stays_open, it) },
 ) {
     YOUTUBE_SHORTS(
@@ -36,12 +38,14 @@ enum class ShortForm(
         "x_for_you", { tr(R.string.x_for_you) }, "X",
         listOf("com.twitter.android"),
         tabTexts = listOf("Sana özel" to "Takip edilenler", "For you" to "Following"),
+        available = Edition.X_FEEDS,
         hintText = { tr(R.string.switches_you_to_the_following_feed) },
     ),
     X_VIDEO_SCROLL(
         "x_video_scroll", { tr(R.string.x_video_scrolling) }, "X",
         listOf("com.twitter.android"),
         pagerTag = "ImmersiveVideo",
+        available = Edition.X_FEEDS,
         hintText = { tr(R.string.the_video_you_open_plays_scrolling) },
     ),
     ;
@@ -50,8 +54,10 @@ enum class ShortForm(
     val hint: String get() = hintText(app)
 
     companion object {
-        private val byPackage = entries.flatMap { sf -> sf.packages.map { it to sf } }.groupBy({ it.first }, { it.second })
+        /** Bu sürümde sunulan bölümler. */
+        val all: List<ShortForm> = entries.filter { it.available }
+        private val byPackage = all.flatMap { sf -> sf.packages.map { it to sf } }.groupBy({ it.first }, { it.second })
         fun forPackage(pkg: String): List<ShortForm> = byPackage[pkg].orEmpty()
-        fun byKey(key: String): ShortForm? = entries.firstOrNull { it.key == key }
+        fun byKey(key: String): ShortForm? = all.firstOrNull { it.key == key }
     }
 }

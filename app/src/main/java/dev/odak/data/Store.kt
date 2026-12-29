@@ -1,5 +1,6 @@
 package dev.odak.data
 
+import dev.odak.core.ShortForm
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -141,7 +142,8 @@ class Store(context: Context) {
                 unlockRequestAt = if (o.has("unlockRequestAt")) o.getLong("unlockRequestAt") else null,
                 strictPausedUntil = o.optLong("strictPausedUntil"),
                 siteFilterEnabled = o.optBoolean("siteFilterEnabled"),
-                shortsBlocked = o.optJSONArray("shortsBlocked")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet(),
+                // Bu sürümde sunulmayan bir akış açık görünüp sayılmasın.
+                shortsBlocked = o.optJSONArray("shortsBlocked").strings().filter { ShortForm.byKey(it) != null }.toSet(),
                 focusApps = focusOnly("focusApps", "appsAlways", "blockedApps"),
                 focusSites = focusOnly("focusSites", "sitesAlways", "blockedSites", "keywords"),
                 focusShorts = focusOnly("focusShorts", "shortsAlways", "shortsBlocked"),

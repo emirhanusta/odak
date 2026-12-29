@@ -36,6 +36,9 @@ class BlockerAccessibilityService : AccessibilityService() {
     private var lastShortsNoticeAt = 0L
     private lateinit var ignored: Set<String>
     private lateinit var keyboards: Set<String>
+    private val feeds by lazy {
+        FeedGuard(this, handler, { sf, now -> Rules.shortsBlocked(app.store.current, sf, now) }, ::feedBlocked)
+    }
     private val appLabel by lazy { getString(R.string.app_name) }
 
     private val tick = object : Runnable {
@@ -84,6 +87,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         running = false
         instance = null
+        feeds.stop()
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }
@@ -94,11 +98,16 @@ class BlockerAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName) {
             // Engel ekranı (veya Odak) öndeyken arkada yüklenmeye devam eden uygulamanın olayları yeni deneme sayılmasın.
-            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) currentPkg = pkg
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                currentPkg = pkg
+                feeds.stop()
+            }
             return
         }
         if (pkg in keyboards || pkg == "com.android.systemui") return
         val now = System.currentTimeMillis()
+        feeds.onEvent(pkg, event)
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) return
 
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != currentPkg) {
             currentPkg = pkg
@@ -111,7 +120,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         }
 
         if (s.shortsBlocked.isNotEmpty() && now - lastShortsCheckAt > 400 && now - lastShortsBackAt > 1200) {
-            val forms = ShortForm.forPackage(pkg)
+            val forms = ShortForm.forPackage(pkg).filter { it.viewIds.isNotEmpty() }
             if (forms.isNotEmpty()) lastShortsCheckAt = now
             for (sf in forms) {
                 if (Rules.shortsBlocked(s, sf, now)) checkShorts(pkg, sf, now)
@@ -153,160 +162,22 @@ class BlockerAccessibilityService : AccessibilityService() {
     private fun checkShorts(pkg: String, sf: ShortForm, now: Long) {
         val root = rootInActiveWindow ?: return
         if (root.packageName?.toString() != pkg) return
-        if (sf.pagerTag != null) {
-            checkPager(root, sf, now)
-            return
-        }
-        if (sf.tabTexts.isNotEmpty()) {
-            // Sekme ekranı henüz çizilmemiş olabilir ve yeni olay gelmeyebilir: kısa aralıklarla birkaç kez daha bak.
-            if (!switchTab(root, sf, now)) scheduleTabRecheck(pkg, sf)
-            return
-        }
         val visible = sf.viewIds.any { id ->
             root.findAccessibilityNodeInfosByViewId("$pkg:id/$id").any { it.isVisibleToUser }
         }
         if (!visible) return
         lastShortsBackAt = now
         performGlobalAction(GLOBAL_ACTION_BACK)
-        if (now - lastShortsNoticeAt > 4000) {
-            lastShortsNoticeAt = now
-            app.store.recordAttempt("shorts:${sf.key}", now)
-            Toast.makeText(this, tr(R.string.is_blocked, sf.title), Toast.LENGTH_SHORT).show()
-        }
+        feedBlocked(sf, tr(R.string.is_blocked, sf.title))
     }
 
-    private var tabRechecks = 0
-    private var pagerFirst: String? = null
-    private var pagerSince = 0L
-
-    /**
-     * Tam ekran video sayfalayıcısında ilk açılan videonun kim tarafından paylaşıldığını hatırlar; ekrandaki
-     * paylaşan değişirse (bir sonraki videoya kaydırıldı) geri tuşuyla oynatıcıdan çıkar.
-     */
-    private fun checkPager(root: AccessibilityNodeInfo, sf: ShortForm, now: Long) {
-        val pager = root.findByTag(sf.pagerTag!!)
-        if (pager == null) {
-            pagerFirst = null
-            return
-        }
-        val id = root.visibleHandles().joinToString(" ")
-        if (id.isEmpty()) return
-        val first = pagerFirst
-        // Açılış animasyonu sürerken ekran değişebilir: ilk saniyede gördüğümüzü "ilk video" say.
-        if (first == null || now - pagerSince < 1000) {
-            if (first == null) pagerSince = now
-            pagerFirst = id
-            return
-        }
-        if (id == first) return
-        pagerFirst = null
-        lastShortsBackAt = now
-        performGlobalAction(GLOBAL_ACTION_BACK)
-        if (now - lastShortsNoticeAt > 4000) {
-            lastShortsNoticeAt = now
-            app.store.recordAttempt("shorts:${sf.key}", now)
-            Toast.makeText(this, tr(R.string.scrolling_is_off_only_the_video), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun AccessibilityNodeInfo.findByTag(tag: String): AccessibilityNodeInfo? {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(this)
-        var visited = 0
-        while (queue.isNotEmpty() && visited < 600) {
-            val n = queue.removeFirst()
-            visited++
-            if (n.viewIdResourceName == tag && n.isVisibleToUser) return n
-            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
-        }
-        return null
-    }
-
-    /** Ekranda görünen "@kullanıcı" yazıları, sıralı. */
-    private fun AccessibilityNodeInfo.visibleHandles(): List<String> {
-        val out = sortedSetOf<String>()
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(this)
-        var visited = 0
-        while (queue.isNotEmpty() && visited < 1500) {
-            val n = queue.removeFirst()
-            visited++
-            val t = n.text?.toString()
-            if (t != null && t.startsWith("@") && t.length > 1 && !t.contains(' ') && n.isVisibleToUser) out += t
-            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
-        }
-        return out.toList()
-    }
-
-    private fun scheduleTabRecheck(pkg: String, sf: ShortForm) {
-        if (tabRechecks >= 4) { tabRechecks = 0; return }
-        tabRechecks++
-        handler.postDelayed({
-            val now = System.currentTimeMillis()
-            val root = rootInActiveWindow
-            if (root?.packageName?.toString() == pkg && Rules.shortsBlocked(app.store.current, sf, now)) {
-                if (switchTab(root, sf, now)) tabRechecks = 0 else scheduleTabRecheck(pkg, sf)
-            } else tabRechecks = 0
-        }, 700)
-    }
-
-    /**
-     * Engelli sekme seçiliyse diğer sekmeye dokunur (ör. X'te "Sana özel" yerine "Takip edilenler").
-     * Compose ile yazılmış uygulamalarda Android'in metin araması sonuç döndürmediği için ağacı kendimiz geziyoruz.
-     * Sekme ekranda görünüyorsa (seçili olsun olmasın) true döner.
-     */
-    private fun switchTab(root: AccessibilityNodeInfo, sf: ShortForm, now: Long): Boolean {
-        for ((blocked, target) in sf.tabTexts) {
-            val blockedNodes = root.findByLabel(blocked)
-            if (blockedNodes.isEmpty()) continue
-            if (blockedNodes.none { it.selectedUpTo(3) }) return true
-            val tab = root.findByLabel(target).firstNotNullOfOrNull { it.clickableUpTo(3) } ?: return true
-            lastShortsBackAt = now
-            tab.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            if (now - lastShortsNoticeAt > 4000) {
-                lastShortsNoticeAt = now
-                app.store.recordAttempt("shorts:${sf.key}", now)
-                Toast.makeText(this, tr(R.string.is_blocked, sf.title), Toast.LENGTH_SHORT).show()
-            }
-            return true
-        }
-        return false
-    }
-
-    /** Metni ya da açıklaması tam olarak [label] olan görünür düğümler (en fazla 1500 düğüm gezilir). */
-    private fun AccessibilityNodeInfo.findByLabel(label: String): List<AccessibilityNodeInfo> {
-        val out = mutableListOf<AccessibilityNodeInfo>()
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(this)
-        var visited = 0
-        while (queue.isNotEmpty() && visited < 1500) {
-            val n = queue.removeFirst()
-            visited++
-            val t = (n.text ?: n.contentDescription)?.toString()?.trim()
-            if (t != null && t.equals(label, ignoreCase = true) && n.isVisibleToUser) out += n
-            for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
-        }
-        return out
-    }
-
-    private fun AccessibilityNodeInfo.selectedUpTo(levels: Int): Boolean {
-        var n: AccessibilityNodeInfo? = this
-        repeat(levels + 1) {
-            val cur = n ?: return false
-            if (cur.isSelected) return true
-            n = cur.parent
-        }
-        return false
-    }
-
-    private fun AccessibilityNodeInfo.clickableUpTo(levels: Int): AccessibilityNodeInfo? {
-        var n: AccessibilityNodeInfo? = this
-        repeat(levels + 1) {
-            val cur = n ?: return null
-            if (cur.isClickable) return cur
-            n = cur.parent
-        }
-        return null
+    /** Denemeyi kaydeder ve kısa bir bildirim gösterir; art arda gelenler tek deneme sayılır. */
+    private fun feedBlocked(sf: ShortForm, message: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastShortsNoticeAt <= 4000) return
+        lastShortsNoticeAt = now
+        app.store.recordAttempt("shorts:${sf.key}", now)
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun block(pkg: String, reason: BlockReason?, site: String?) {

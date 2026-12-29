@@ -46,6 +46,7 @@
     <string name="itself_stays_open">%1$s açık kalır</string>
     <string name="x_for_you">X · Sana özel</string>
     <string name="switches_you_to_the_following_feed">Takip edilenler akışına geçirilir</string>
+    <string name="switching_to_following">Takip edilenlere geçiliyor</string>
     <string name="x_video_scrolling">X · Video kaydırma</string>
     <string name="the_video_you_open_plays_scrolling">Açtığın video oynar, kaydırınca çıkarılırsın</string>
     <string name="before">Önce</string>

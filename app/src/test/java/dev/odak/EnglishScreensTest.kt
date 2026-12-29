@@ -120,7 +120,7 @@ class EnglishScreensTest : ScreenTestBase() {
         blockedApps = setOf(ig, x), focusApps = setOf(x),
         blockedSites = listOf("example.com", "news.example"), keywords = listOf("casino"), focusSites = setOf("news.example"),
         limits = mapOf(yt to AppLimit(yt, 60, 10)),
-        shortsBlocked = setOf("youtube", "x_for_you"),
+        shortsBlocked = setOf("youtube", "instagram"),
         schedules = listOf(Schedule(id = "a", name = "Work hours", startMin = 540, endMin = 1080, days = 31),
             Schedule(id = "b", name = "Study", startMin = 1200, endMin = 1290, days = 0b0010101),
             Schedule(id = "c", name = "Sleep", startMin = 1380, endMin = 420, days = 127)),
@@ -148,13 +148,13 @@ class EnglishScreensTest : ScreenTestBase() {
     @Test fun blocksAlways() { page("blocks-always", Tab.BLOCKS) { BlocksScreen(it, {}, {}, {}) } }
     @Test fun blocksFocus() { page("blocks-focus", Tab.BLOCKS, act = { tap("During focus") }) { BlocksScreen(it, {}, {}, {}) } }
     /** Kısa video ve akış engelleri, sayfa sonuna kaydırılmış halde. */
-    @Test fun feeds() = page("feeds", Tab.BLOCKS, sample.copy(shortsBlocked = ShortForm.entries.map { it.key }.toSet()), {
+    @Test fun feeds() = page("feeds", Tab.BLOCKS, sample.copy(shortsBlocked = ShortForm.all.map { it.key }.toSet()), {
         // performScrollTo, saat elle ilerletildiği için hiç bitmiyor; parmakla kaydır.
         repeat(3) {
             rule.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
             rule.mainClock.advanceTimeBy(1500)
         }
-        rule.onNodeWithText(ShortForm.X_VIDEO_SCROLL.hint).assertIsDisplayed()
+        rule.onNodeWithText(ShortForm.all.last().hint).assertIsDisplayed()
     }) { BlocksScreen(it, {}, {}, {}) }
     /** Süre paneli, uygulamadaki gibi sayfanın üstünde alttan açılmış halde. */
     @Test fun customTime() {

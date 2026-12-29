@@ -101,7 +101,7 @@ abstract class ScreenTestBase {
         blockedApps = setOf("com.instagram.android"),
         blockedSites = listOf("ornek.com", "haber.net"), keywords = listOf("bahis"),
         limits = mapOf(x to AppLimit(x, 30, 0, 3), yt to AppLimit(yt, 60, 10)),
-        shortsBlocked = setOf("youtube", "x_for_you"),
+        shortsBlocked = setOf("youtube", "instagram"),
         schedules = listOf(Schedule(id = "a", name = "İş saatleri", startMin = 540, endMin = 1080, days = 31),
             Schedule(id = "b", name = "Uyku", startMin = 1380, endMin = 420, days = 127)),
         suggestedApps = listOf("com.duolingo"), onboardingDone = true,

@@ -242,7 +242,7 @@ private fun FeedsSection(state: OdakState, focusOnly: Boolean) {
     val app = OdakApp.instance
     val context = LocalContext.current
     val feeds = remember(state.shortsBlocked) {
-        ShortForm.entries.filter { sf -> sf.key in state.shortsBlocked || sf.packages.any { app.catalog.isInstalled(it) } }
+        ShortForm.all.filter { sf -> sf.key in state.shortsBlocked || sf.packages.any { app.catalog.isInstalled(it) } }
     }
     if (feeds.isEmpty()) return
     SectionTitle(tr(R.string.short_videos_and_feeds), color = C.Mint)

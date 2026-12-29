@@ -47,6 +47,7 @@
     <string name="itself_stays_open">%1$s itself stays open</string>
     <string name="x_for_you">X · For you</string>
     <string name="switches_you_to_the_following_feed">Switches you to the Following feed</string>
+    <string name="switching_to_following">Switching to Following</string>
     <string name="x_video_scrolling">X · Video scrolling</string>
     <string name="the_video_you_open_plays_scrolling">The video you open plays; scrolling on closes it</string>
     <string name="before">Before</string>

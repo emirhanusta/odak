@@ -48,11 +48,12 @@ class FeedRulesTest {
 
     @Test fun aSmallDragIsNotASwipe() {
         val swipe = SwipeMeter()
-        assertFalse(swipe.add(200, 2000, t))
-        assertFalse("geri bırakıldı", swipe.add(-200, 2000, t + 100))
-        assertFalse(swipe.add(300, 2000, t + 200))
-        assertTrue(swipe.add(250, 2000, t + 300))
-        assertFalse("yeni hareket baştan sayılır", swipe.add(400, 2000, t + 400))
-        assertFalse("uzun aradan sonra eski hareket silinir", swipe.add(400, 2000, t + 5000))
+        assertFalse(swipe.moveTo(6000, 2000, t))
+        assertFalse(swipe.moveTo(6300, 2000, t + 100))
+        assertFalse("geri bırakıldı", swipe.moveTo(6000, 2000, t + 200))
+        assertTrue(swipe.moveTo(6500, 2000, t + 300))
+        assertFalse("yeni hareket baştan sayılır", swipe.moveTo(6900, 2000, t + 400))
+        assertFalse("uzun aradan sonra eski yer unutulur", swipe.moveTo(8000, 2000, t + 5000))
+        assertTrue("yukarı da sayılır", swipe.moveTo(7500, 2000, t + 5100))
     }
 }

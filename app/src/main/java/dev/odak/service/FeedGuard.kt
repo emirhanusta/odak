@@ -3,6 +3,7 @@ package dev.odak.service
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Handler
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import dev.odak.R
@@ -41,6 +42,11 @@ class FeedGuard(
         lastStepAt = System.currentTimeMillis()
     }
 
+    /** Yalnızca telefonda elle açılınca yazar: adb shell setprop log.tag.OdakFeed DEBUG */
+    private inline fun log(text: () -> String) {
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, text())
+    }
+
     private fun active(p: String, now: Long) =
         ShortForm.forPackage(p).filter { (it.tabTexts.isNotEmpty() || it.pagerTag != null) && isBlocked(it, now) }
 
@@ -54,7 +60,9 @@ class FeedGuard(
         pkg = p
         tune(true)
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            onScroll(event, now)
+            log { "scroll x=${event.scrollX}/${event.maxScrollX} y=${event.scrollY}/${event.maxScrollY}" }
+            // Sekmeler arasında yana kayma başladı: sıradaki bakışı bekleme.
+            if (event.maxScrollX > 0 && tabs != null) lookNow() else onScroll(event, now)
             return
         }
         // Ekran yeni açıldı: sekmeler çizilene kadar sık bak.
@@ -77,8 +85,14 @@ class FeedGuard(
     private fun schedule(now: Long) {
         if (pending) return
         pending = true
-        val gap = if (now < fastUntil || curtain.isUp) FAST_GAP_MS else GAP_MS
+        val gap = if (now < fastUntil || curtain.isUp) FAST_GAP_MS else if (tabs != null) KNOWN_GAP_MS else if (pagerFirst != null) PAGER_GAP_MS else GAP_MS
         handler.postDelayed(step, (lastStepAt + gap - now).coerceIn(0, gap))
+    }
+
+    private fun lookNow() {
+        handler.removeCallbacks(step)
+        pending = true
+        handler.post(step)
     }
 
     private fun look() {
@@ -95,9 +109,10 @@ class FeedGuard(
         val tabForm = forms.firstOrNull { it.tabTexts.isNotEmpty() }
         val pagerForm = forms.firstOrNull { it.pagerTag != null }
 
-        val known = tabs?.takeIf { it.blocked.refresh() && it.blocked.isVisibleToUser && it.target.refresh() }
+        val known = tabs?.takeIf { it.blocked.refresh() && it.blocked.isVisibleToUser }
         val screen = if (known != null) Screen(known, false, "") else scan(root, tabForm, pagerForm)
         tabs = screen.tabs
+        log { "look ${System.currentTimeMillis() - now} ms cached=${known != null} tabs=${screen.tabs != null} selected=${screen.tabs?.blocked?.selectedUpTo(3)} pager=${screen.pager}" }
         if (tabForm != null) checkTabs(tabForm, screen.tabs, now)
         if (pagerForm != null && screen.tabs == null) checkPager(pagerForm, screen, now)
         if (screen.tabs == null && !screen.pager && now < fastUntil) schedule(now)
@@ -105,10 +120,8 @@ class FeedGuard(
 
     private fun checkTabs(sf: ShortForm, found: Tabs?, now: Long) {
         val s = tabSwitch.step(found?.blocked?.selectedUpTo(3), now)
-        if (s.click && found != null) {
-            found.target.clickableUpTo(3)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            onBlocked(sf, tr(R.string.is_blocked, sf.title))
-        }
+        log { "tab $s" }
+        // Önce perde, sonra dokunuş: akış aradaki sürede de görünmesin.
         if (s.cover && found != null) {
             val box = Rect()
             found.blocked.getBoundsInScreen(box)
@@ -116,6 +129,16 @@ class FeedGuard(
             curtain.show(box.bottom, tr(R.string.is_blocked, sf.title))
         } else {
             curtain.hide()
+        }
+        if (s.click && found != null) {
+            // Perde ancak bu iş bitince çizilir; dokunuşu bir kare, kaydı perde oturana kadar beklet.
+            handler.postDelayed({
+                // Sekme bu arada değiştiyse yeniden dokunma: açık sekmeye dokunmak akışı başa sarar.
+                if (!found.blocked.refresh() || !found.blocked.selectedUpTo(3)) return@postDelayed
+                found.target.clickableUpTo(3)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                log { "clicked" }
+            }, FRAME_MS)
+            handler.postDelayed({ onBlocked(sf, tr(R.string.is_blocked, sf.title)) }, NOTICE_MS)
         }
         if (s.again) schedule(now)
     }
@@ -145,16 +168,18 @@ class FeedGuard(
         if (pagerFirst == null || now - pagerSince < OPENING_MS) return
         val sf = active(pkg ?: return, now).firstOrNull { it.pagerTag != null } ?: return
         val source = event.source ?: return
-        if (source.viewIdResourceName != sf.pagerTag) return
         val box = Rect()
         source.getBoundsInScreen(box)
-        if (swipe.add(event.scrollDeltaY, box.height(), now)) leaveVideo(sf, now)
+        // Sayfalayıcının kendisinde etiket yok; boyu sayfa boyunun tam katı olduğu için yorum listesinden ayrılır.
+        if (box.height() <= 0 || event.maxScrollY < box.height() || event.maxScrollY % box.height() != 0) return
+        if (swipe.moveTo(event.scrollY, box.height(), now)) leaveVideo(sf, now)
     }
 
     private fun leaveVideo(sf: ShortForm, now: Long) {
         pagerFirst = null
         if (now - backAt < BACK_GAP_MS) return
         backAt = now
+        log { "back" }
         service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
         onBlocked(sf, tr(R.string.scrolling_is_off_only_the_video))
     }
@@ -215,13 +240,20 @@ class FeedGuard(
     }
 
     private companion object {
+        const val TAG = "OdakFeed"
         const val FAST_MS = 3000L
         const val FAST_GAP_MS = 80L
         const val GAP_MS = 300L
+        /** Sekmeler biliniyorsa bakış ucuzdur, daha sık yapılır. */
+        const val KNOWN_GAP_MS = 120L
+        /** Videoda asıl işaret kaydırma olayı; ağacı seyrek gez ki olay beklemesin. */
+        const val PAGER_GAP_MS = 600L
+        const val FRAME_MS = 20L
+        const val NOTICE_MS = 400L
         const val OPENING_MS = 1000L
         const val BACK_GAP_MS = 1200L
         const val MAX_NODES = 1500
-        const val FAST_TIMEOUT_MS = 30L
+        const val FAST_TIMEOUT_MS = 0L
         /** accessibility_service_config.xml içindeki değer. */
         const val SLOW_TIMEOUT_MS = 150L
     }

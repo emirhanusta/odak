@@ -46,21 +46,21 @@ class TabSwitch {
     }
 }
 
-/** Kaydırma olaylarını toplar: parmak videoyu ekranın dörtte biri kadar sürükleyince "kaydırdı" der. */
+/** Sayfalayıcının yerini izler: parmak videoyu ekranın dörtte biri kadar sürükleyince "kaydırdı" der. */
 class SwipeMeter {
-    private var moved = 0
+    private var from: Int? = null
     private var lastAt = 0L
 
-    fun add(deltaY: Int, height: Int, now: Long): Boolean {
-        if (now - lastAt > PAUSE_MS) moved = 0
+    fun moveTo(position: Int, height: Int, now: Long): Boolean {
+        val start = from?.takeIf { now - lastAt <= PAUSE_MS }
         lastAt = now
-        moved += deltaY
-        if (height <= 0 || abs(moved) < height / 4) return false
-        moved = 0
+        if (start == null) from = position
+        if (start == null || height <= 0 || abs(position - start) < height / 4) return false
+        from = null
         return true
     }
 
-    fun reset() { moved = 0 }
+    fun reset() { from = null }
 
     private companion object { const val PAUSE_MS = 700L }
 }

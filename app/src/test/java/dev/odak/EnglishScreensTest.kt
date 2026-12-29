@@ -166,7 +166,8 @@ class EnglishScreensTest : ScreenTestBase() {
                 }
             }
         }
-        rule.onNodeWithText("1h 20m").assertIsDisplayed()
+        // Arkadaki sayfanın örnek süreleri saate göre değişir ve aynı yazıyı gösterebilir; panel en üstte.
+        rule.onAllNodesWithText("1h 20m").onLast().assertIsDisplayed()
         rule.onAllNodesWithText("Start").onLast().performClick()
         val s = app.store.current
         assertEquals(80, s.focusMinutes)

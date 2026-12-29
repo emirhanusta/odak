@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Sakin bir göz: iki yumuşak kapak arasında tek odak noktası. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#5BD6A6" android:strokeWidth="7" android:fillColor="#00000000"
-        android:pathData="M54,30a24,24 0 1,1 -0.01,0z" />
-    <path android:fillColor="#5BD6A6" android:pathData="M54,46a8,8 0 1,1 -0.01,0z" />
+    <path android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000"
+        android:pathData="M27,47C34,36 43,31 54,31C65,31 74,36 81,47M27,61C34,72 43,77 54,77C65,77 74,72 81,61">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:startX="28" android:startY="28" android:endX="80" android:endY="80" android:type="linear">
+                <item android:offset="0" android:color="#8CF0C8" />
+                <item android:offset="1" android:color="#36B187" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#F2F5F7" android:pathData="M54,43.5a10.5,10.5 0 1,1 -0.01,0z" />
 </vector>

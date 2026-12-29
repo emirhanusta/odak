@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13 temalı simgeleri için tek renk. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round" android:fillColor="#00000000"
+        android:pathData="M27,47C34,36 43,31 54,31C65,31 74,36 81,47M27,61C34,72 43,77 54,77C65,77 74,72 81,61" />
+    <path android:fillColor="#FFFFFF" android:pathData="M54,43.5a10.5,10.5 0 1,1 -0.01,0z" />
+</vector>

@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,7 +81,6 @@ fun TodayScreen(
 ) {
     val app = OdakApp.instance
     val context = LocalContext.current
-    var minutes by rememberSaveable { mutableIntStateOf(45) }
     var ruleFor by rememberSaveable { mutableStateOf<String?>(null) }
     val now by produceState(System.currentTimeMillis()) {
         while (true) { delay(1000); value = System.currentTimeMillis() }
@@ -140,7 +138,7 @@ fun TodayScreen(
             )
         }
 
-        FocusCard(state, now, minutes, { minutes = it }, onFocus)
+        FocusCard(state, now, onFocus)
         UsageCard(usage, onStats)
 
         // Limitli uygulamalarda ne kadar kaldığı. Her zaman engelli olanda limitin etkisi yok.
@@ -184,8 +182,10 @@ private fun protection(state: OdakState, now: Long): Pair<String, String> {
     }
 }
 
+private val FOCUS_PRESETS = listOf(25, 45, 60, 90)
+
 @Composable
-private fun FocusCard(state: OdakState, now: Long, minutes: Int, onMinutes: (Int) -> Unit, onFocus: () -> Unit) {
+private fun FocusCard(state: OdakState, now: Long, onFocus: () -> Unit) {
     val f = state.focus
     if (f != null && Rules.focusActive(state, now)) {
         val left = (f.endAt - now).coerceAtLeast(0)
@@ -195,15 +195,25 @@ private fun FocusCard(state: OdakState, now: Long, minutes: Int, onMinutes: (Int
         }
         return
     }
+    val app = OdakApp.instance
+    val minutes = state.focusMinutes
+    var picking by rememberSaveable { mutableStateOf(false) }
     OdakCard {
         Text(tr(R.string.focus), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(25, 45, 60, 90).forEach { m -> DurationChip(Modifier.weight(1f), tr(R.string.min, m), minutes == m) { onMinutes(m) } }
+            FOCUS_PRESETS.forEach { m -> DurationChip(Modifier.weight(1f), tr(R.string.min, m), minutes == m) { app.store.update { it.copy(focusMinutes = m) } } }
         }
+        val custom = minutes !in FOCUS_PRESETS
+        DurationChip(Modifier.fillMaxWidth(), if (custom) tr(R.string.custom_time_2, Stats.duration(minutes * 60_000L)) else tr(R.string.custom_time), custom) { picking = true }
         PrimaryButton(tr(R.string.start_2), onClick = {
-            OdakApp.instance.actions.startFocus(minutes)
+            app.actions.startFocus(minutes)
             onFocus()
         })
+    }
+    if (picking) DurationSheet(minutes, state.strict.enabled && state.strict.lockSession, onDismiss = { picking = false }) { m ->
+        picking = false
+        app.actions.startFocus(m)
+        onFocus()
     }
 }
 

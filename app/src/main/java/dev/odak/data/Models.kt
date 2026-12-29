@@ -91,6 +91,8 @@ data class OdakState(
     /** gün (yyyy-MM-dd) -> pkg (veya site:alanadı) -> engellenen deneme sayısı */
     val attempts: Map<String, Map<String, Int>> = emptyMap(),
     val onboardingDone: Boolean = false,
+    /** Odak oturumu için en son seçilen süre, dakika. */
+    val focusMinutes: Int = 45,
 ) {
     val messageText: String get() = message.ifBlank { tr(R.string.take_a_breath_why_did_you) }
 

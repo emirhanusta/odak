@@ -95,7 +95,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 
 ### "Is it working?"
 
-**Summary > Insights** points out what is going well and what to watch out for. *Since Odak* compares your screen time before and after installing.
+**Summary > Insights** compares this week with the one before, then points out what is going well and what to watch out for. *Since Odak* compares your screen time before and after installing.
 
 </td>
 </tr>
@@ -116,7 +116,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 - **Apps:** always blocked, or only during focus sessions and schedules
 - **Limits:** minutes per day, opens per day, opens per hour
 - **Sites and words:** a DNS filter for every browser, plus an address bar check in Chrome, Brave, Edge, Firefox, Samsung Internet, Opera and DuckDuckGo
-- **Focus sessions, schedules and strict mode**
+- **Focus sessions** of 5 minutes to 5 hours, **schedules** and **strict mode**
 - **Summary:** screen time, hours, habits, per-app details and insights
 
 ## Install

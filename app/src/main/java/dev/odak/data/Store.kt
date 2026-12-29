@@ -88,6 +88,7 @@ class Store(context: Context) {
             put("focusShorts", JSONArray(s.focusShorts.toList()))
             put("suggestedApps", JSONArray(s.suggestedApps))
             put("hideSiteNames", s.hideSiteNames)
+            put("focusMinutes", s.focusMinutes)
             put("message", s.message)
             put("attempts", JSONObject().apply {
                 s.attempts.forEach { (day, m) -> put(day, JSONObject(m.mapValues { it.value })) }
@@ -146,6 +147,7 @@ class Store(context: Context) {
                 focusShorts = focusOnly("focusShorts", "shortsAlways", "shortsBlocked"),
                 suggestedApps = o.optJSONArray("suggestedApps")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
                 hideSiteNames = o.optBoolean("hideSiteNames", true),
+                focusMinutes = o.optInt("focusMinutes", 45),
                 message = o.optString("message").takeIf { it != OLD_DEFAULT_MESSAGE }.orEmpty(),
                 attempts = o.optJSONObject("attempts")?.let { a ->
                     a.keys().asSequence().associateWith { day ->

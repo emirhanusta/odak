@@ -37,5 +37,5 @@ for name in names:
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), RADIUS, fill=255)
     frame.paste(screen, (BEZEL, BEZEL), mask)
     out.mkdir(parents=True, exist_ok=True)
-    frame.resize((WIDTH, round(WIDTH * big[1] / big[0])), Image.LANCZOS).quantize(256, method=Image.Quantize.FASTOCTREE).save(out / f"{name}.png", optimize=True)
+    frame.resize((WIDTH, round(WIDTH * big[1] / big[0])), Image.LANCZOS).save(out / f"{name}.png", optimize=True)
 print(len(names), "screenshots")

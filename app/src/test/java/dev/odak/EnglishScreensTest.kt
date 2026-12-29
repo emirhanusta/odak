@@ -30,6 +30,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import dev.odak.ui.screens.DurationEditor
 import androidx.compose.ui.test.assertIsDisplayed
 import dev.odak.core.Period
 import dev.odak.core.ShortForm
@@ -152,6 +156,25 @@ class EnglishScreensTest : ScreenTestBase() {
         }
         rule.onNodeWithText(ShortForm.X_VIDEO_SCROLL.hint).assertIsDisplayed()
     }) { BlocksScreen(it, {}, {}, {}) }
+    /** Süre paneli, uygulamadaki gibi sayfanın üstünde alttan açılmış halde. */
+    @Test fun customTime() {
+        page("custom-time", Tab.TODAY, act = { rule.onNodeWithContentDescription("5 minutes more").performClick() }) {
+            TodayScreen(it, false, {}, {}, {}, {}, {})
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(C.Surface).padding(top = 24.dp)) {
+                    DurationEditor(75, false) { m -> app.actions.startFocus(m) }
+                }
+            }
+        }
+        rule.onNodeWithText("1h 20m").assertIsDisplayed()
+        rule.onAllNodesWithText("Start").onLast().performClick()
+        val s = app.store.current
+        assertEquals(80, s.focusMinutes)
+        assertEquals(80 * 60_000L, s.focus!!.endAt - s.focus!!.startAt)
+        app.store.update { it.copy(focus = null) }
+    }
+    @Test fun customTimeStays() { render("today-custom", sample.copy(focusMinutes = 80)) { TodayScreen(it, false, {}, {}, {}, {}, {}) }; rule.onNodeWithText("Custom time · 1h 20m").assertIsDisplayed() }
+    @Test fun insightsTop() { render("insights-day", sample, { tap("Day"); tap("Insights") }) { StatsScreen(it) { _, _ -> } }; assertEnglish() }
     @Test fun appList() { render("app-list", sample) { AppListScreen(it, false) {} }; assertEnglish() }
     /** Limit paneli, uygulamadaki gibi listenin üstünde alttan açılmış halde. */
     @Test fun appRule() = page("app-rule", Tab.BLOCKS, sample.copy(limits = mapOf(yt to AppLimit(yt, 30, 10)))) {

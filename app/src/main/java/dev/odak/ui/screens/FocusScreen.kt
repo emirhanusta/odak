@@ -118,7 +118,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
                         style = Stroke(stroke, cap = StrokeCap.Round))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(Stats.countdown(left), fontSize = 56.sp, fontWeight = FontWeight.Bold)
+                    Text(Stats.countdown(left), fontSize = if (left >= 3_600_000) 46.sp else 56.sp, fontWeight = FontWeight.Bold)
                     Text(tr(R.string.left_of_min_ends_at, total / 60_000, Stats.clock(endClock.hour * 60 + endClock.minute)),
                         fontSize = 13.sp, color = C.Muted)
                 }

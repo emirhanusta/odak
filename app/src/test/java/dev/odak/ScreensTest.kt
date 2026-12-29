@@ -103,10 +103,10 @@ class ScreensTest : ScreenTestBase() {
     @Test fun insightsCanBeFiltered() {
         fun tap(t: String) { rule.onNodeWithText(t, substring = true).performClick(); rule.mainClock.advanceTimeBy(300) }
         render("stats-insights-filter", full, { tap("Analizler"); tap("Dikkat ") }) { StatsScreen(it) { _, _ -> } }
-        rule.onNodeWithText("Ekran süren", substring = true).assertExists()
+        rule.onNodeWithText("Gece kullanımın", substring = true).assertExists()
         rule.onNodeWithText("En yoğun saatin", substring = true).assertDoesNotExist()
         tap("İyi giden ")
-        rule.onNodeWithText("Ekran süren", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Gece kullanımın", substring = true).assertDoesNotExist()
         rule.onNodeWithText("En yoğun saatin", substring = true).assertDoesNotExist()
         tap("Tümü ")
         rule.onNodeWithText("En yoğun saatin", substring = true).assertExists()

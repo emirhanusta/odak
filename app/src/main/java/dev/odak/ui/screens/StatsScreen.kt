@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
 import dev.odak.core.Bar
-import dev.odak.core.InsightKind
 import dev.odak.core.Period
 import dev.odak.core.Permissions
 import dev.odak.core.SinceInstall
@@ -53,7 +52,7 @@ import dev.odak.ui.AppIcon
 import dev.odak.ui.ChangeText
 import dev.odak.ui.OdakCard
 import dev.odak.ui.roundCount
-import dev.odak.ui.Pill
+import dev.odak.ui.panel
 import dev.odak.ui.ProgressLine
 import dev.odak.ui.Segmented
 import dev.odak.ui.SectionTabs
@@ -218,47 +217,6 @@ private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Uni
     }
 }
 
-/** Analiz filtresi; bilgi türündekiler ne iyi ne kötü olduğu için yalnızca "Tümü"nde görünür. */
-private enum class InsightFilter(private val labelText: () -> String, private val emptyText: () -> String, val kinds: Set<InsightKind>) {
-    ALL({ tr(R.string.all) }, { tr(R.string.nothing_stands_out_in_this_period) }, InsightKind.entries.toSet()),
-    GOOD({ tr(R.string.going_well) }, { tr(R.string.no_notable_improvement_in_this_period) }, setOf(InsightKind.DOWN, InsightKind.GOOD)),
-    ATTENTION({ tr(R.string.watch_out) }, { tr(R.string.nothing_to_watch_out_for_in) }, setOf(InsightKind.UP, InsightKind.WARN));
-
-    val label get() = labelText()
-    val empty get() = emptyText()
-}
-
-@Composable
-private fun InsightsSection(r: StatsReport, filter: InsightFilter, onFilter: (InsightFilter) -> Unit) {
-    if (r.insights.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        InsightFilter.entries.forEach { f ->
-            Pill("${f.label} ${r.insights.count { it.kind in f.kinds }}", selected = f == filter, onClick = { onFilter(f) })
-        }
-    }
-    val shown = r.insights.filter { it.kind in filter.kinds }
-    if (shown.isEmpty()) Text((if (r.insights.isEmpty()) InsightFilter.ALL else filter).empty, color = C.Muted)
-    shown.forEach { ins ->
-        val (fg, bg, glyph) = when (ins.kind) {
-            InsightKind.UP -> Triple(C.Amber, C.AmberDark, "↑")
-            InsightKind.DOWN -> Triple(C.Mint, C.MintDark, "↓")
-            InsightKind.WARN -> Triple(C.Amber, C.AmberDark, "!")
-            InsightKind.GOOD -> Triple(C.Mint, C.MintDark, "✓")
-            InsightKind.INFO -> Triple(C.Lilac, C.LilacDark, "i")
-        }
-        OdakCard(padding = 14.dp, radius = 16.dp) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(bg), contentAlignment = Alignment.Center) {
-                    Text(glyph, color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(ins.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(ins.text, fontSize = 13.sp, color = C.Muted, lineHeight = 19.sp)
-                }
-            }
-        }
-    }
-}
-
 /** "Tümünü göster"e dokunmadan listelenen uygulama sayısı. */
 private const val TOP_APPS = 8
 
@@ -413,7 +371,7 @@ private fun HeatCard(r: StatsReport) {
 
 @Composable
 private fun Tile(modifier: Modifier, value: String, label: String, color: Color = C.Text) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(12.dp)) {
+    Column(modifier.panel(16.dp).padding(12.dp)) {
         Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = color, maxLines = 1)
         Text(label, fontSize = 12.sp, color = C.Muted, lineHeight = 15.sp)
     }
@@ -421,7 +379,7 @@ private fun Tile(modifier: Modifier, value: String, label: String, color: Color 
 
 @Composable
 private fun Habit(modifier: Modifier, label: String, value: String, sub: String, amber: Boolean = false) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(C.Surface).padding(14.dp)) {
+    Column(modifier.panel(16.dp).padding(14.dp)) {
         Text(label, fontSize = 12.sp, color = C.Muted)
         Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = if (amber) C.Amber else C.Text, maxLines = 1)
         Text(sub, fontSize = 11.sp, color = C.Muted, maxLines = 1)

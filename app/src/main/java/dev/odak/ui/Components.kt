@@ -49,6 +49,11 @@ import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
 import dev.odak.ui.theme.C
 
+/** Kartların ortak zemini: dolgu ve koyu zeminden ayıran ince çerçeve. */
+fun Modifier.panel(radius: Dp, color: Color = C.Surface): Modifier = RoundedCornerShape(radius).let {
+    clip(it).background(color).border(1.dp, C.Line, it)
+}
+
 @Composable
 fun OdakCard(
     modifier: Modifier = Modifier,
@@ -61,8 +66,7 @@ fun OdakCard(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(radius))
-            .background(color)
+            .panel(radius, color)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -264,7 +268,7 @@ fun SubHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope.
 /** İçindeki satırları tek kartta toplar. */
 @Composable
 fun ListCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Surface), content = content)
+    Column(Modifier.fillMaxWidth().panel(18.dp), content = content)
 }
 
 @Composable

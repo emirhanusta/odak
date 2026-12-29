@@ -157,7 +157,7 @@ class Actions(private val store: Store) {
 
     fun startFocus(minutes: Int) = store.update {
         val t = now
-        it.copy(focus = FocusSession(t, t + minutes * 60_000L))
+        it.copy(focus = FocusSession(t, t + minutes * 60_000L), focusMinutes = minutes)
     }
 
     /** Oturumu bitirir; sıkı mod kilitliyse false döner. */

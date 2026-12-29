@@ -12,7 +12,9 @@ import android.widget.Toast
 import dev.odak.OdakApp
 import dev.odak.R
 import dev.odak.core.Permissions
+import dev.odak.core.Breaks
 import dev.odak.core.Rules
+import dev.odak.core.UsageToday
 import dev.odak.core.ShortForm
 import dev.odak.core.UsageReader
 import dev.odak.data.BlockReason
@@ -62,6 +64,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         kotlin.concurrent.thread(name = "odak-summaries") {
             // Saving must never stop the blocking; it is retried when Summary opens.
             runCatching { app.summaries.saveFinishedDays() }
+            if (app.store.current.breaks.apps.isNotEmpty()) runCatching { app.actions.learnHabits(app.usage.habits()) }
         }
     }
 
@@ -139,13 +142,35 @@ class BlockerAccessibilityService : AccessibilityService() {
     private fun checkApp(pkg: String, fromTick: Boolean) {
         val s = app.store.current
         val now = System.currentTimeMillis()
-        val usage = if (s.limits.containsKey(pkg)) {
+        val usage = if (s.limits.containsKey(pkg) || s.breaks.watches(pkg)) {
             if (fromTick) app.usage.invalidate()
             app.usage.today(now)
         } else null
         val reason = Rules.appReason(s, pkg, now, usage)
-        if (reason != null) block(pkg, reason, site = null)
-        else if (usage != null) Notices.checkLimit(this, pkg, usage)
+        if (reason != null) {
+            block(pkg, reason, site = null)
+            return
+        }
+        if (usage == null) return
+        Notices.checkLimit(this, pkg, usage)
+        if (s.breaks.watches(pkg)) checkBreak(pkg, usage, now)
+    }
+
+    /** The start of the run whose upcoming break was announced, per app. */
+    private val warnedRuns = mutableMapOf<String, Long>()
+
+    /** Starts the break when the run gets too long, and announces it 2 minutes before. */
+    private fun checkBreak(pkg: String, usage: UsageToday, now: Long) {
+        val s = app.store.current
+        val run = usage.currentRun(pkg, now, Breaks.lastEnd(s, pkg)) ?: return
+        val due = app.actions.startBreakIfDue(pkg, run, now)
+        if (due != null) {
+            Notices.clearBreak(this, pkg)
+            block(pkg, due, site = null, attempt = false)
+        } else if (Breaks.timeLeft(s, pkg, run) in 1..Breaks.WARN_MS && warnedRuns[pkg] != run.start) {
+            warnedRuns[pkg] = run.start
+            Notices.breakSoon(this, pkg, run)
+        }
     }
 
     private fun checkBrowser(pkg: String) {
@@ -180,14 +205,14 @@ class BlockerAccessibilityService : AccessibilityService() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    private fun block(pkg: String, reason: BlockReason?, site: String?) {
+    private fun block(pkg: String, reason: BlockReason?, site: String?, attempt: Boolean = true) {
         val now = System.currentTimeMillis()
         val key = site?.let { "site:$it" } ?: pkg
         if (key == lastBlockKey && now - lastBlockAt < 1500) return
         val sameAttempt = key == lastBlockKey && now - lastBlockAt < 8000
         lastBlockAt = now
         lastBlockKey = key
-        if (!sameAttempt) app.store.recordAttempt(key, now)
+        if (attempt && !sameAttempt) app.store.recordAttempt(key, now)
         // We do not press Home first: for ~5 s after the Home button Android stops screens from being opened
         // in the background, and the block screen would never appear. The block screen covers the app.
         // In a browser, go back from the blocked page; otherwise the browser reopens on it and is blocked every time.

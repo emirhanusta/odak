@@ -90,6 +90,13 @@ class Store(context: Context) {
             put("suggestedApps", JSONArray(s.suggestedApps))
             put("hideSiteNames", s.hideSiteNames)
             put("focusMinutes", s.focusMinutes)
+            put("breaks", JSONObject().apply {
+                val b = s.breaks
+                put("enabled", b.enabled); put("apps", JSONObject(b.apps)); put("extras", JSONObject(b.extras))
+                put("records", JSONArray(b.records.map {
+                    JSONObject().put("pkg", it.pkg).put("start", it.startAt).put("end", it.endAt).put("ran", it.ranMin).put("usual", it.usualMin)
+                }))
+            })
             put("message", s.message)
             put("attempts", JSONObject().apply {
                 s.attempts.forEach { (day, m) -> put(day, JSONObject(m.mapValues { it.value })) }
@@ -150,6 +157,16 @@ class Store(context: Context) {
                 suggestedApps = o.optJSONArray("suggestedApps")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
                 hideSiteNames = o.optBoolean("hideSiteNames", true),
                 focusMinutes = o.optInt("focusMinutes", 45),
+                breaks = o.optJSONObject("breaks")?.let { b ->
+                    SmartBreaks(
+                        enabled = b.optBoolean("enabled"),
+                        apps = b.optJSONObject("apps").longMap().mapValues { it.value.toInt() },
+                        extras = b.optJSONObject("extras").longMap(),
+                        records = b.optJSONArray("records").objects().map {
+                            BreakRecord(it.getString("pkg"), it.getLong("start"), it.getLong("end"), it.optInt("ran"), it.optInt("usual"))
+                        },
+                    )
+                } ?: SmartBreaks(),
                 message = o.optString("message").takeIf { it != OLD_DEFAULT_MESSAGE }.orEmpty(),
                 attempts = o.optJSONObject("attempts")?.let { a ->
                     a.keys().asSequence().associateWith { day ->

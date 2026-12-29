@@ -1,8 +1,12 @@
 package dev.odak
 
+import android.app.NotificationManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.view.accessibility.AccessibilityEvent
 import dev.odak.data.FocusSession
 import dev.odak.data.OdakState
+import dev.odak.data.SmartBreaks
 import dev.odak.service.BlockerAccessibilityService
 import dev.odak.ui.BlockActivity
 import org.junit.Assert.assertEquals
@@ -30,6 +34,31 @@ class BlockerServiceTest {
         return shadowOf(service).nextStartedActivity?.also {
             assertEquals(BlockActivity::class.java.name, it.component?.className)
         }?.getStringExtra(BlockActivity.EXTRA_KIND)
+    }
+
+    /** Uses the app for [minutes] until now, then opens it with smart breaks on. */
+    private fun afterUse(minutes: Int): String? {
+        val now = System.currentTimeMillis()
+        shadowOf(OdakApp.instance.getSystemService(UsageStatsManager::class.java))
+            .addEvent(pkg, now - minutes * 60_000L, UsageEvents.Event.ACTIVITY_RESUMED)
+        return openedScreen(OdakState(breaks = SmartBreaks(true, mapOf(pkg to 10))))
+    }
+
+    @Test fun aLongRunStartsABreak() {
+        assertEquals("BREAK", afterUse(16))
+        assertEquals(1, OdakApp.instance.store.current.breaks.records.size)
+        assertEquals("the start of a break is not an attempt", 0, OdakApp.instance.store.attemptsToday(pkg))
+    }
+
+    @Test fun theBreakIsAnnouncedShortlyBefore() {
+        assertNull(afterUse(14))
+        val shown = shadowOf(OdakApp.instance.getSystemService(NotificationManager::class.java)).allNotifications
+        assertEquals(1, shown.count { it.channelId == "breaks" })
+    }
+
+    @Test fun aNormalRunIsLeftAlone() {
+        assertNull(afterUse(9))
+        assertEquals(0, OdakApp.instance.store.current.breaks.records.size)
     }
 
     private val blocked = OdakState(blockedApps = setOf(pkg))

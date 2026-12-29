@@ -461,4 +461,49 @@
     <string name="yesterday_label">Dün bu saatte</string>
     <string name="none_yet">henüz yok</string>
     <string name="nothing_else_to_know_in">Bu dönemde başka bilgi yok.</string>
+    <string name="smart_breaks">Akıllı mola</string>
+    <string name="two_minutes_before_a_break">Akıllı mola başlamadan iki dakika önce.</string>
+    <string name="break_in_2_minutes">2 dakika sonra mola</string>
+    <string name="open_for_min_finish_what_you">%1$s %2$s dakikadır açık. Elindekini bitir.</string>
+    <string name="time_for_a_break">Mola zamanı</string>
+    <string name="the_break_is_over">Mola bitti</string>
+    <string name="until_opens_again">sonra %1$s yeniden açılır</string>
+    <string name="you_stayed_longer_than_usual">Bu kez normalinden uzun kaldın</string>
+    <string name="usually">Normalin</string>
+    <string name="this_time">Bu kez</string>
+    <string name="n_5_more_minutes">5 dakika daha</string>
+    <string name="once_a_day_for_each_app">Her uygulama için günde bir kez.</string>
+    <string name="when_you_stay_in_an_app">Bir uygulamada normalinden uzun kalırsan Odak onu kısa bir mola için kapatır.</string>
+    <string name="choose_at_least_one_app_below">Açık ama henüz uygulama seçilmedi. Aşağıdan birini seç.</string>
+    <string name="choose_at_least_one_app">Açık · uygulama seçilmedi</string>
+    <string name="a_short_break_when_you_stay">Uzun kalınca kısa bir mola</string>
+    <string name="suggested_by_odak">Odak\'ın önerdikleri</string>
+    <string name="added_by_you">Senin eklediklerin</string>
+    <string name="usually_min">Normalin %1$s dk</string>
+    <string name="break_after_min">%1$s dakikada mola</string>
+    <string name="if_it_had_been_on_in">Son 7 günde açık olsaydı</string>
+    <string name="in_the_last_7_days">Son 7 günde</string>
+    <string name="the_first_break_is_10_minutes">İlk mola 10 dakikadır. Aynı gün tekrarlarsa sonrakiler 20 ve 40 dakika olur. Uygulamadan 3 dakikadan kısa süre çıkmak sayacı sıfırlamaz.</string>
+    <string name="the_switch_adds_the_app_to">Anahtar uygulamayı akıllı molaya ekler.</string>
+    <string name="on_a_break">%1$s molada</string>
+    <string name="opens_at">Açılış: %1$s</string>
+    <string name="the_break_is_still_new">Sonrasında ne yaptığını görmek için henüz erken.</string>
+    <string name="you_went_back_right_after_each">Bitince 10 dakika içinde uygulamayı yeniden açtın.</string>
+    <string name="after_of_breaks_you_did_not">Biten %1$s molanın %2$s tanesinde hemen geri dönmedin.</string>
+    <plurals name="breaks">
+        <item quantity="one">%1$s mola</item>
+        <item quantity="other">%1$s mola</item>
+    </plurals>
+    <plurals name="breaks_today">
+        <item quantity="one">Bugün %1$s mola verdin</item>
+        <item quantity="other">Bugün %1$s mola verdin</item>
+    </plurals>
+    <plurals name="breaks_this_week">
+        <item quantity="one">Son 7 günde %1$s mola verdin</item>
+        <item quantity="other">Son 7 günde %1$s mola verdin</item>
+    </plurals>
+    <plurals name="breaks_this_month">
+        <item quantity="one">Bu ay %1$s mola verdin</item>
+        <item quantity="other">Bu ay %1$s mola verdin</item>
+    </plurals>
 </resources>

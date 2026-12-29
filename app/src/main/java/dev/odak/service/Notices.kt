@@ -10,6 +10,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import dev.odak.OdakApp
+import dev.odak.core.Breaks
+import dev.odak.core.Run
 import dev.odak.core.Stats
 import dev.odak.core.UsageToday
 import dev.odak.data.Store
@@ -20,6 +22,8 @@ object Notices {
     const val GUARD_ID = 2
     private const val GUARD_CHANNEL = "guard"
     private const val LIMIT_CHANNEL = "limits"
+    private const val BREAK_CHANNEL = "breaks"
+    private const val BREAK_TAG = "break"
     private val THRESHOLDS = listOf(90, 50)
 
     fun guard(context: Context): Notification {
@@ -81,6 +85,25 @@ object Notices {
             .build()
         nm.notify(pkg.hashCode(), n)
     }
+
+    /** Two minutes before a smart break: time to finish what is open. */
+    fun breakSoon(context: Context, pkg: String, run: Run) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(BREAK_CHANNEL, tr(R.string.smart_breaks), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = tr(R.string.two_minutes_before_a_break)
+        })
+        nm.notify(BREAK_TAG, pkg.hashCode(), Notification.Builder(context, BREAK_CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setContentTitle(tr(R.string.break_in_2_minutes))
+            .setContentText(tr(R.string.open_for_min_finish_what_you, OdakApp.instance.catalog.label(pkg), (run.ms / 60_000L).toInt()))
+            .setContentIntent(openApp(context))
+            .setAutoCancel(true)
+            .setTimeoutAfter(Breaks.WARN_MS)
+            .build())
+    }
+
+    fun clearBreak(context: Context, pkg: String) =
+        context.getSystemService(NotificationManager::class.java).cancel(BREAK_TAG, pkg.hashCode())
 
     private fun openApp(context: Context) =
         PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

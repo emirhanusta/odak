@@ -3,6 +3,7 @@ package dev.odak.core
 import dev.odak.appLocale
 import dev.odak.R
 import dev.odak.tr
+import dev.odak.trn
 import dev.odak.data.DaySummary
 import dev.odak.data.OdakState
 import java.time.Instant
@@ -23,13 +24,14 @@ data class CategoryStat(val name: String, val ms: Long, val change: Int?)
 data class AppStat(val pkg: String, val label: String, val ms: Long, val opens: Double, val change: Int?)
 enum class InsightKind { UP, DOWN, WARN, INFO, GOOD }
 /** What the insight is about; decides the icon of the card. */
-enum class InsightTopic { APP, NIGHT, HOUR, MORNING, REBOUND, FOCUS, UNLOCK, OTHER }
+enum class InsightTopic { APP, NIGHT, HOUR, MORNING, REBOUND, FOCUS, UNLOCK, BREAK, OTHER }
 
 /** The small chart on an insight card. */
 sealed interface InsightVisual {
     data class Compare(val before: Long, val now: Long, val beforeText: String, val nowText: String) : InsightVisual
     data class Hours(val values: List<Long>, val peak: Int) : InsightVisual
     data class Days(val hits: List<Boolean>, val labels: List<String>) : InsightVisual
+    data class Counts(val values: List<Int>, val labels: List<String>) : InsightVisual
     data class Ring(val percent: Int) : InsightVisual
 }
 
@@ -252,6 +254,9 @@ object Stats {
         if (cur.all { it.total == 0L }) return listOf(Insight(InsightKind.INFO, tr(R.string.not_enough_data_yet),
             tr(R.string.as_odak_collects_usage_data_you)))
 
+        // Smart breaks
+        breakInsight(period, state, cur)?.let { out += it }
+
         // Night use
         val night = (0..5).sumOf { hourly[it] }
         val prevNight = (0..5).sumOf { prevHourly[it] }
@@ -348,6 +353,38 @@ object Stats {
         }
         return out.take(7)
     }
+
+    /** The breaks of the period, and whether the app was opened again right after them. */
+    internal fun breakInsight(period: Period, state: OdakState, cur: List<DaySummary>, now: Long = System.currentTimeMillis()): Insight? {
+        val zone = ZoneId.systemDefault()
+        val byDay = state.breaks.records.groupBy { Instant.ofEpochMilli(it.startAt).atZone(zone).toLocalDate() }
+        val counts = cur.map { byDay[it.date].orEmpty().size }
+        val total = counts.sum()
+        if (total == 0) return null
+        val days = cur.associateBy { it.date }
+        // Only breaks that ended long enough ago to know.
+        val ended = cur.flatMap { byDay[it.date].orEmpty() }.filter { it.endAt + RETURN_MIN * 60_000L < now }
+        val calm = ended.count { b ->
+            val end = Instant.ofEpochMilli(b.endAt).atZone(zone)
+            val min = end.hour * 60 + end.minute
+            days[end.toLocalDate()]?.starts.orEmpty().none { (p, m) -> p == b.pkg && m in min..min + RETURN_MIN }
+        }
+        val title = when (period) {
+            Period.DAY -> trn(R.plurals.breaks_today, total)
+            Period.WEEK -> trn(R.plurals.breaks_this_week, total)
+            Period.MONTH -> trn(R.plurals.breaks_this_month, total)
+        }
+        val text = when {
+            ended.isEmpty() -> tr(R.string.the_break_is_still_new)
+            calm == 0 -> tr(R.string.you_went_back_right_after_each)
+            else -> tr(R.string.after_of_breaks_you_did_not, ended.size, calm)
+        }
+        return Insight(if (ended.isEmpty() || calm * 2 >= ended.size) InsightKind.GOOD else InsightKind.INFO, title, text, InsightTopic.BREAK,
+            if (period == Period.DAY) null else InsightVisual.Counts(counts, cur.map { DAY_SHORT[it.date.dayOfWeek.value - 1] }))
+    }
+
+    /** Opening the app within this many minutes after a break counts as going right back. */
+    private const val RETURN_MIN = 10
 
     private fun compare(before: Long, now: Long): InsightVisual {
         fun text(ms: Long) = duration(ms).ifEmpty { tr(R.string.n_0_min) }

@@ -84,6 +84,18 @@ Combine it with the **YouTube Shorts** switch, and the time you do spend goes to
 </td>
 </tr>
 <tr>
+<td width="210"><img src="docs/screenshots/break-screen.png" width="180" alt="Break screen: a countdown and how much longer than usual this visit was"></td>
+<td>
+
+### "I opened X for a minute and half an hour went by"
+
+Blocks > **Smart breaks**, then switch on the apps Odak suggests.
+
+Odak learns how long you usually stay in an app. When you go well past that, it warns you 2 minutes ahead and closes the app for 10 minutes. The page shows how many breaks you would have had last week before you turn it on.
+
+</td>
+</tr>
+<tr>
 <td width="210"><img src="docs/screenshots/strict.png" width="180" alt="Strict mode: emergency unlock and what is locked"></td>
 <td>
 
@@ -110,6 +122,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 ### More screens
 
 <p align="center">
+  <img src="docs/screenshots/breaks.png" width="180" alt="Smart breaks: a preview of last week and the chosen apps">
   <img src="docs/screenshots/schedules.png" width="180" alt="Schedules: Work hours, Study and Sleep">
   <img src="docs/screenshots/summary-apps.png" width="180" alt="Time per app and per category">
   <img src="docs/screenshots/summary-hours.png" width="180" alt="Usage by hour and a weekly heat map">
@@ -122,6 +135,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 <tr><td width="58"><img src="docs/icons/feeds.svg" width="42" alt=""></td><td><b>Short videos and feeds</b><br>YouTube Shorts, Instagram Reels, the X "For you" tab and X video scrolling, with the rest of the app left alone</td></tr>
 <tr><td width="58"><img src="docs/icons/apps.svg" width="42" alt=""></td><td><b>Apps</b><br>Always blocked, or only during focus sessions and schedules</td></tr>
 <tr><td width="58"><img src="docs/icons/limits.svg" width="42" alt=""></td><td><b>Limits</b><br>Minutes per day, opens per day, opens per hour</td></tr>
+<tr><td width="58"><img src="docs/icons/breaks.svg" width="42" alt=""></td><td><b>Smart breaks</b><br>A break of 10, 20 or 40 minutes when you stay in an app much longer than you usually do</td></tr>
 <tr><td width="58"><img src="docs/icons/sites.svg" width="42" alt=""></td><td><b>Sites and words</b><br>A DNS filter for every browser, plus an address bar check in Chrome, Brave, Edge, Firefox, Samsung Internet, Opera and DuckDuckGo</td></tr>
 <tr><td width="58"><img src="docs/icons/focus.svg" width="42" alt=""></td><td><b>Focus sessions and schedules</b><br>Sessions of 5 minutes to 5 hours, and blocks that start by themselves at set times</td></tr>
 <tr><td width="58"><img src="docs/icons/strict.svg" width="42" alt=""></td><td><b>Strict mode</b><br>Keeps you from ending a session, removing blocks or loosening limits while it runs</td></tr>
@@ -141,9 +155,9 @@ Usage data, blocks and settings are stored only on your phone. Odak has no serve
 | Permission | Why |
 |---|---|
 | Accessibility service | Notices when a blocked app, feed or address opens, and shows the block screen |
-| Usage access | Screen time, limits and the summary |
+| Usage access | Screen time, limits, smart breaks and the summary |
 | VPN | A filter that runs on the phone and handles DNS lookups only. While it is on, lookups that are not blocked go to Cloudflare (1.1.1.1) or Google (8.8.8.8) DNS. |
-| Notifications | Limit alerts, and the notice that keeps the service running |
+| Notifications | Limit and break alerts, and the notice that keeps the service running |
 | Battery exception | Keeps the phone from stopping Odak in the background |
 | Device admin (optional) | Makes Odak harder to uninstall in strict mode |
 

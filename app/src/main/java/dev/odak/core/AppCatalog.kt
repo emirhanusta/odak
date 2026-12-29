@@ -50,6 +50,14 @@ class AppCatalog(private val context: Context) {
         null
     }
 
+    /** Social, video, games and news: the kinds of apps that are easy to stay in for too long. */
+    fun isPastime(pkg: String): Boolean {
+        if (pkg in COMMUNICATION) return false
+        if (ShortForm.entries.any { pkg in it.packages }) return true
+        val c = try { pm.getApplicationInfo(pkg, 0).category } catch (e: Exception) { return false }
+        return c in setOf(ApplicationInfo.CATEGORY_SOCIAL, ApplicationInfo.CATEGORY_VIDEO, ApplicationInfo.CATEGORY_GAME, ApplicationInfo.CATEGORY_NEWS)
+    }
+
     fun category(pkg: String): String {
         val c = try { pm.getApplicationInfo(pkg, 0).category } catch (e: Exception) { ApplicationInfo.CATEGORY_UNDEFINED }
         return when (c) {

@@ -27,10 +27,13 @@ class UsageToday(
     private val openCounts: Map<String, Int>,
     /** Session starts per app (today and the last hour). */
     private val starts: Map<String, List<Long>> = emptyMap(),
+    /** All sessions of today and the last hour. */
+    private val sessions: List<UsageSession> = emptyList(),
 ) {
     fun millis(pkg: String): Long = ms[pkg] ?: 0L
     fun opens(pkg: String): Int = openCounts[pkg] ?: 0
     fun startsOf(pkg: String): List<Long> = starts[pkg].orEmpty()
+    fun currentRun(pkg: String, now: Long, since: Long): Run? = Breaks.currentRun(sessions.filter { it.pkg == pkg }, now, since)
 }
 
 class UsageReader(private val context: Context) {
@@ -89,6 +92,9 @@ class UsageReader(private val context: Context) {
         return out
     }
 
+    /** Habits from the last two weeks, or as far back as Android still has the events. Slow: call it in the background. */
+    fun habits(now: Long = System.currentTimeMillis()): Map<String, Habit> = Breaks.habits(read(now - 14 * 86_400_000L, now).sessions, now)
+
     private var cache: Pair<Long, UsageToday>? = null
 
     /** Recalculates today's usage at most every 15 s. */
@@ -103,7 +109,7 @@ class UsageReader(private val context: Context) {
         val ms = todays.groupBy { it.pkg }.mapValues { (_, v) -> v.sumOf { it.millis } }
         val opens = todays.groupingBy { it.pkg }.eachCount()
         val starts = all.sessions.filter { it.start >= now - 3_600_000L }.groupBy({ it.pkg }, { it.start })
-        return UsageToday(ms, opens, starts).also { cache = now to it }
+        return UsageToday(ms, opens, starts, all.sessions).also { cache = now to it }
     }
 
     fun invalidate() { cache = null }

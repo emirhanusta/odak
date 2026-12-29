@@ -2,6 +2,7 @@ package dev.odak.core
 
 import dev.odak.data.BlockKind
 import dev.odak.data.BlockReason
+import dev.odak.data.BreakRecord
 import dev.odak.data.EscapeMode
 import dev.odak.data.FocusRecord
 import dev.odak.data.FocusSession
@@ -85,6 +86,7 @@ object Rules {
             }
             if (pkg !in s.focusApps) return BlockReason(BlockKind.ALWAYS, null)
         }
+        Breaks.active(s, pkg, now)?.let { return BlockReason(BlockKind.BREAK, it.endAt) }
         val limit = s.limits[pkg] ?: return null
         if (usage == null) return null
         val tomorrow = toMillis(local(now).toLocalDate().plusDays(1).atStartOfDay())
@@ -256,6 +258,57 @@ class Actions(private val store: Store) {
         if (loosens && lockedRules()) return false
         val limit = dev.odak.data.AppLimit(pkg, minutes, opens, perHour)
         store.update { st -> st.copy(limits = if (limit.isEmpty) st.limits - pkg else st.limits + (pkg to limit)) }
+        return true
+    }
+
+    /** Turning smart breaks off loosens a rule. */
+    fun setBreaksEnabled(on: Boolean): Boolean {
+        if (!on && lockedRules()) return false
+        store.update { it.copy(breaks = it.breaks.copy(enabled = on)) }
+        return true
+    }
+
+    /** Adding an app also turns smart breaks on. */
+    fun setBreakApp(pkg: String, on: Boolean, usualMin: Int = 0): Boolean {
+        if (!on && lockedRules()) return false
+        store.update {
+            val b = it.breaks
+            it.copy(breaks = if (on) b.copy(enabled = true, apps = b.apps + (pkg to usualMin)) else b.copy(apps = b.apps - pkg))
+        }
+        return true
+    }
+
+    /** Refreshes the usual run of the chosen apps; what is known is kept if there is too little new data. */
+    fun learnHabits(habits: Map<String, Habit>) = store.update {
+        it.copy(breaks = it.breaks.copy(apps = it.breaks.apps.mapValues { (p, old) -> habits[p]?.usualMin?.takeIf { m -> m > 0 } ?: old }))
+    }
+
+    /** Starts a break if the current run has reached the limit; returns the reason to block, or null. */
+    fun startBreakIfDue(pkg: String, run: Run, now: Long): BlockReason? {
+        val st = s
+        if (!st.breaks.watches(pkg) || (st.allowances[pkg] ?: 0L) > now) return null
+        val extraEnd = st.breaks.extras[pkg]?.let { it + Breaks.EXTRA_MS } ?: 0L
+        if (extraEnd > now) return null
+        // After "5 more minutes" the break starts again even if the time on the block screen had ended the run.
+        if (run.start >= extraEnd && Breaks.timeLeft(st, pkg, run) > 0) return null
+        val end = now + Breaks.lengthMinutes(st, pkg, now) * 60_000L
+        val record = BreakRecord(pkg, now, end, (run.ms / 60_000L).toInt(), st.breaks.apps[pkg] ?: 0)
+        store.update {
+            // Summary looks back a month at most.
+            val kept = it.breaks.records.filter { r -> r.startAt > now - 40 * 86_400_000L }
+            it.copy(breaks = it.breaks.copy(records = kept + record))
+        }
+        return BlockReason(BlockKind.BREAK, end)
+    }
+
+    /** Puts the running break off for 5 minutes; it does not count as a break until it starts again. */
+    fun takeExtra(pkg: String): Boolean {
+        val t = now
+        if (!Breaks.canTakeExtra(s, pkg, t)) return false
+        store.update {
+            val b = it.breaks
+            it.copy(breaks = b.copy(extras = b.extras + (pkg to t), records = b.records.filterNot { r -> r.pkg == pkg && r.endAt > t }))
+        }
         return true
     }
 

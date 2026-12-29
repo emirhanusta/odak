@@ -44,7 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
+import dev.odak.core.Breaks
 import dev.odak.core.Permissions
+import dev.odak.data.BreakRecord
 import dev.odak.core.Rules
 import dev.odak.core.Stats
 import dev.odak.data.AppLimit
@@ -80,6 +82,7 @@ fun TodayScreen(
     onSetup: () -> Unit,
     onStats: () -> Unit,
     onBlocks: () -> Unit,
+    onBreaks: () -> Unit = {},
 ) {
     val app = OdakApp.instance
     val context = LocalContext.current
@@ -139,6 +142,7 @@ fun TodayScreen(
             }
         }
 
+        Breaks.allActive(state, now).forEach { BreakCard(it, now, onBreaks) }
         FocusCard(state, now, onFocus)
         UsageCard(usage, onStats)
 
@@ -156,12 +160,30 @@ fun TodayScreen(
     ruleFor?.let { AppRuleSheet(it, state) { ruleFor = null } }
 }
 
+/** A break that is going on; it leaves the page when the break ends. */
+@Composable
+private fun BreakCard(b: BreakRecord, now: Long, onClick: () -> Unit) {
+    val left = b.endAt - now
+    TintedCard(C.Amber, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            AppIcon(b.pkg, 42.dp)
+            Column(Modifier.weight(1f)) {
+                Text(tr(R.string.on_a_break, OdakApp.instance.catalog.label(b.pkg)), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr(R.string.opens_at, dayAndClock(b.endAt)), fontSize = 13.sp, color = C.Text2)
+            }
+            Text(Stats.countdown(left), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Amber)
+        }
+        ProgressLine(1f - left.toFloat() / (b.endAt - b.startAt).coerceAtLeast(1), C.Amber)
+    }
+}
+
 private val NO_BLOCKS get() = tr(R.string.no_blocks_yet)
 private val WAITING get() = tr(R.string.blocks_are_waiting)
 
 /** Title and description of the protection state. */
 private fun protection(state: OdakState, now: Long): Pair<String, String> {
-    if (state.blockedApps.isEmpty() && state.blockedSites.isEmpty() && state.keywords.isEmpty() && state.shortsBlocked.isEmpty()) {
+    val breaks = state.breaks.enabled && state.breaks.apps.isNotEmpty()
+    if (state.blockedApps.isEmpty() && state.blockedSites.isEmpty() && state.keywords.isEmpty() && state.shortsBlocked.isEmpty() && !breaks) {
         return NO_BLOCKS to tr(R.string.tap_to_choose_apps_or_sites)
     }
     // Only blocks that are really active right now count.
@@ -173,6 +195,7 @@ private fun protection(state: OdakState, now: Long): Pair<String, String> {
         apps.takeIf { it > 0 }?.let { trn(R.plurals.apps_3, it) },
         sites.takeIf { it > 0 }?.let { trn(R.plurals.sites, it) },
         shorts.takeIf { it > 0 }?.let { trn(R.plurals.feeds, it) },
+        tr(R.string.smart_breaks).takeIf { breaks },
     ).joinToString(" · ")
     return when {
         counts.isNotEmpty() -> tr(R.string.blocks_are_on) to counts

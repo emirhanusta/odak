@@ -462,4 +462,49 @@
     <string name="yesterday_label">Yesterday by now</string>
     <string name="none_yet">none yet</string>
     <string name="nothing_else_to_know_in">Nothing else to know in this period.</string>
+    <string name="smart_breaks">Smart breaks</string>
+    <string name="two_minutes_before_a_break">Two minutes before a smart break starts.</string>
+    <string name="break_in_2_minutes">Break in 2 minutes</string>
+    <string name="open_for_min_finish_what_you">%1$s has been open for %2$s min. Finish what you are doing.</string>
+    <string name="time_for_a_break">Time for a break</string>
+    <string name="the_break_is_over">The break is over</string>
+    <string name="until_opens_again">until %1$s opens again</string>
+    <string name="you_stayed_longer_than_usual">You stayed longer than usual</string>
+    <string name="usually">Usually</string>
+    <string name="this_time">This time</string>
+    <string name="n_5_more_minutes">5 more minutes</string>
+    <string name="once_a_day_for_each_app">Once a day for each app.</string>
+    <string name="when_you_stay_in_an_app">When you stay in an app longer than usual, Odak closes it for a short break.</string>
+    <string name="choose_at_least_one_app_below">It is on, but no app is chosen yet. Choose one below.</string>
+    <string name="choose_at_least_one_app">On · no app chosen yet</string>
+    <string name="a_short_break_when_you_stay">A short break when you stay too long</string>
+    <string name="suggested_by_odak">Suggested by Odak</string>
+    <string name="added_by_you">Added by you</string>
+    <string name="usually_min">Usually %1$s min</string>
+    <string name="break_after_min">break after %1$s min</string>
+    <string name="if_it_had_been_on_in">If it had been on in the last 7 days</string>
+    <string name="in_the_last_7_days">In the last 7 days</string>
+    <string name="the_first_break_is_10_minutes">The first break is 10 minutes. If it happens again on the same day, the next ones are 20 and 40 minutes. Leaving the app for less than 3 minutes does not start the count again.</string>
+    <string name="the_switch_adds_the_app_to">The switch adds the app to smart breaks.</string>
+    <string name="on_a_break">%1$s is on a break</string>
+    <string name="opens_at">Opens at %1$s</string>
+    <string name="the_break_is_still_new">It is too early to see what you do after it.</string>
+    <string name="you_went_back_right_after_each">You opened the app again within 10 minutes of the end.</string>
+    <string name="after_of_breaks_you_did_not">Finished breaks: %1$s. Times you did not go right back: %2$s.</string>
+    <plurals name="breaks">
+        <item quantity="one">%1$s break</item>
+        <item quantity="other">%1$s breaks</item>
+    </plurals>
+    <plurals name="breaks_today">
+        <item quantity="one">You took %1$s break today</item>
+        <item quantity="other">You took %1$s breaks today</item>
+    </plurals>
+    <plurals name="breaks_this_week">
+        <item quantity="one">You took %1$s break in the last 7 days</item>
+        <item quantity="other">You took %1$s breaks in the last 7 days</item>
+    </plurals>
+    <plurals name="breaks_this_month">
+        <item quantity="one">You took %1$s break this month</item>
+        <item quantity="other">You took %1$s breaks this month</item>
+    </plurals>
 </resources>

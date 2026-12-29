@@ -58,6 +58,20 @@ data class FocusRecord(
     val completed: Boolean get() = endedAt >= plannedEndAt
 }
 
+/** One break: [ranMin] is how long the app was used before it, [usualMin] the usual run at that time (0: unknown). */
+data class BreakRecord(val pkg: String, val startAt: Long, val endAt: Long, val ranMin: Int, val usualMin: Int)
+
+data class SmartBreaks(
+    val enabled: Boolean = false,
+    /** pkg -> usual run in minutes, learned from the recent usage; 0 while unknown. */
+    val apps: Map<String, Int> = emptyMap(),
+    /** pkg -> when "5 more minutes" was last taken. */
+    val extras: Map<String, Long> = emptyMap(),
+    val records: List<BreakRecord> = emptyList(),
+) {
+    fun watches(pkg: String): Boolean = enabled && pkg in apps
+}
+
 data class OdakState(
     val blockedApps: Set<String> = emptySet(),
     val blockedSites: List<String> = emptyList(),
@@ -93,13 +107,14 @@ data class OdakState(
     val onboardingDone: Boolean = false,
     /** The last length picked for a focus session, in minutes. */
     val focusMinutes: Int = 45,
+    val breaks: SmartBreaks = SmartBreaks(),
 ) {
     val messageText: String get() = message.ifBlank { tr(R.string.take_a_breath_why_did_you) }
 
     fun appAlwaysBlocked(pkg: String): Boolean = pkg in blockedApps && pkg !in focusApps
 }
 
-enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_HOURLY }
+enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_HOURLY, BREAK }
 
 data class BlockReason(
     val kind: BlockKind,
@@ -114,6 +129,7 @@ data class BlockReason(
         BlockKind.ALWAYS -> tr(R.string.on_your_block_list)
         BlockKind.LIMIT_TIME -> tr(R.string.daily_limit_of_min_reached, limit)
         BlockKind.LIMIT_OPENS -> trn(R.plurals.daily_limit_of_opens_reached, limit)
+        BlockKind.BREAK -> tr(R.string.smart_breaks)
         BlockKind.LIMIT_HOURLY -> trn(R.plurals.hourly_limit_of_opens_reached, limit)
     }
 }

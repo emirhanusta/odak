@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import dev.odak.R
 import dev.odak.data.maskName
+import dev.odak.data.BlockKind
 import dev.odak.tr
 import android.content.Intent
 import android.os.Bundle
@@ -15,6 +16,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
+import dev.odak.core.Breaks
 import dev.odak.core.Rules
 import dev.odak.core.Stats
 import dev.odak.ui.theme.C
@@ -70,9 +73,11 @@ class BlockActivity : ComponentActivity() {
         val site = i.getStringExtra(EXTRA_SITE)
         val title = i.getStringExtra(EXTRA_TITLE) ?: ""
         val until = i.getLongExtra(EXTRA_UNTIL, 0L)
+        val onBreak = if (i.getStringExtra(EXTRA_KIND) == BlockKind.BREAK.name) Breaks.active(OdakApp.instance.store.current, pkg, System.currentTimeMillis()) else null
         setContent {
             OdakTheme {
-                BlockScreen(pkg, key, site, title, until, onHome = ::goHome, onAllowed = ::finish, onOpen = ::openApp)
+                if (onBreak != null) BreakScreen(onBreak, onHome = ::goHome, onAllowed = ::finish, onOpen = ::openApp)
+                else BlockScreen(pkg, key, site, title, until, onHome = ::goHome, onAllowed = ::finish, onOpen = ::openApp)
             }
         }
     }
@@ -128,17 +133,7 @@ internal fun BlockScreen(
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF0B0D12))
-            // Soft orange light spreading from behind the icon.
-            .drawBehind {
-                val center = Offset(size.width / 2, size.height * 0.16f)
-                drawCircle(Brush.radialGradient(listOf(C.Amber.copy(alpha = 0.22f), Color.Transparent), center, size.width * 0.75f), size.width * 0.75f, center)
-            }
-            .safeDrawingPadding().padding(horizontal = 28.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(22.dp),
-    ) {
+    BlockBackdrop {
         Spacer(Modifier.size(24.dp))
         Box {
             if (site == null) AppIcon(pkg, 96.dp)
@@ -174,24 +169,7 @@ internal fun BlockScreen(
                 Text(tr(R.string.until_the_block_ends), fontSize = 12.sp, color = C.Muted)
             }
         }
-        val suggestions = remember(state.suggestedApps) {
-            state.suggestedApps.filter { it != pkg && app.catalog.isInstalled(it) }
-        }
-        if (suggestions.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(tr(R.string.instead), fontSize = 13.sp, color = C.Muted)
-                suggestions.forEach { p ->
-                    TintedCard(C.Mint, strong = true, padding = 14.dp, onClick = { onOpen(p) }) { Row(
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        AppIcon(p, 40.dp)
-                        Text(tr(R.string.open, app.catalog.label(p)), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.Mint,
-                            modifier = Modifier.weight(1f))
-                        Text("›", fontSize = 22.sp, color = C.Mint)
-                    } }
-                }
-            }
-        }
+        Suggestions(pkg, onOpen)
         Spacer(Modifier.weight(1f))
         PrimaryButton(tr(R.string.go_to_home_screen), onClick = onHome)
         if (canAsk) {
@@ -203,6 +181,48 @@ internal fun BlockScreen(
             Text(tr(R.string.the_block_returns_by_itself_when), fontSize = 12.sp, color = C.Muted)
         } else if (site == null) {
             Text(tr(R.string.you_cannot_ask_for_time_while), fontSize = 12.sp, color = C.Muted)
+        }
+    }
+}
+
+/** Dark page with a soft orange light behind the icon; shared by the block and break screens. */
+@Composable
+internal fun BlockBackdrop(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF0B0D12))
+            // Soft orange light spreading from behind the icon.
+            .drawBehind {
+                val center = Offset(size.width / 2, size.height * 0.16f)
+                drawCircle(Brush.radialGradient(listOf(C.Amber.copy(alpha = 0.22f), Color.Transparent), center, size.width * 0.75f), size.width * 0.75f, center)
+            }
+            .safeDrawingPadding().padding(horizontal = 28.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+        content = content,
+    )
+}
+
+/** The apps the user would rather open instead. */
+@Composable
+internal fun Suggestions(pkg: String, onOpen: (String) -> Unit) {
+    val app = OdakApp.instance
+    val chosen = app.store.current.suggestedApps
+    val suggestions = remember(chosen) {
+        chosen.filter { it != pkg && app.catalog.isInstalled(it) }
+    }
+    if (suggestions.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(tr(R.string.instead), fontSize = 13.sp, color = C.Muted)
+            suggestions.forEach { p ->
+                TintedCard(C.Mint, strong = true, padding = 14.dp, onClick = { onOpen(p) }) { Row(
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AppIcon(p, 40.dp)
+                    Text(tr(R.string.open, app.catalog.label(p)), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.Mint,
+                        modifier = Modifier.weight(1f))
+                    Text("›", fontSize = 22.sp, color = C.Mint)
+                } }
+            }
         }
     }
 }

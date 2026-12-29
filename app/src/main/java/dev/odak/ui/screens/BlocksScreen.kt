@@ -5,11 +5,13 @@ import dev.odak.data.maskName
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
 import dev.odak.ui.TintedCard
 import dev.odak.ui.IconTile
 import dev.odak.tr
+import dev.odak.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +73,7 @@ import dev.odak.ui.toast
 
 /** Two separate block lists: those that always apply and those that apply only during focus. */
 @Composable
-fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: Boolean) -> Unit, onSchedules: () -> Unit) {
+fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: Boolean) -> Unit, onSchedules: () -> Unit, onBreaks: () -> Unit = {}) {
     // The tab only picks which list is shown; tapping it changes no block.
     var focusOnly by rememberSaveable { mutableStateOf(false) }
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(15_000); value = System.currentTimeMillis() } }
@@ -83,10 +85,31 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: B
         Segmented(listOf(tr(R.string.always), tr(R.string.during_focus_2)), if (focusOnly) 1 else 0) { focusOnly = it == 1 }
         if (focusOnly) FocusHeader(state, now, onSchedules)
         else ListHeader(Icons.Outlined.Shield, C.Mint, tr(R.string.everything_on_this_list_is_blocked))
+        // Smart breaks work all day, so they belong to this tab only.
+        if (!focusOnly) BreaksRow(state, onBreaks)
         AppsSection(state, now, focusOnly) { onApps(focusOnly) }
         SitesSection(state, focusOnly, requestVpn)
         FeedsSection(state, focusOnly)
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun BreaksRow(state: OdakState, onClick: () -> Unit) {
+    val b = state.breaks
+    val on = b.enabled && b.apps.isNotEmpty()
+    ListCard {
+        ListRow(
+            tr(R.string.smart_breaks),
+            when {
+                on -> tr(R.string.on) + " · " + trn(R.plurals.apps_3, b.apps.size)
+                b.enabled -> tr(R.string.choose_at_least_one_app)
+                else -> tr(R.string.a_short_break_when_you_stay)
+            },
+            textColor = if (on) C.Mint else C.Muted,
+            leading = { IconTile(Icons.Outlined.Coffee, if (on) C.Mint else C.Muted, 40.dp) },
+            onClick = onClick,
+        )
     }
 }
 

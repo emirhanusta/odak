@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.outlined.TrendingDown
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Replay
@@ -36,6 +37,7 @@ import dev.odak.R
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.CheckCircle
 import dev.odak.ui.changeColor
+import dev.odak.ui.grow
 import dev.odak.ui.TintedCard
 import dev.odak.ui.SectionTitle
 import dev.odak.ui.PercentRing
@@ -140,6 +142,7 @@ internal fun InsightCard(i: Insight) {
             is InsightVisual.Compare -> CompareBars(v.before, v.now, v.beforeText, v.nowText, color)
             is InsightVisual.Hours -> HourBars(v.values, v.peak, color)
             is InsightVisual.Days -> DayDots(v.hits, v.labels, color)
+            is InsightVisual.Counts -> CountBars(v.values, v.labels, color)
             is InsightVisual.Ring, null -> Unit
         }
         Text(i.text, fontSize = 13.sp, color = C.Muted, lineHeight = 19.sp)
@@ -152,6 +155,7 @@ private fun icon(i: Insight): ImageVector = when (i.topic) {
     InsightTopic.MORNING -> Icons.Outlined.WbSunny
     InsightTopic.REBOUND -> Icons.Outlined.Replay
     InsightTopic.FOCUS -> Icons.Outlined.CenterFocusStrong
+    InsightTopic.BREAK -> Icons.Outlined.Coffee
     InsightTopic.UNLOCK -> Icons.Outlined.LockOpen
     InsightTopic.APP, InsightTopic.OTHER -> when (i.kind) {
         InsightKind.UP -> Icons.AutoMirrored.Outlined.TrendingUp
@@ -159,6 +163,23 @@ private fun icon(i: Insight): ImageVector = when (i.topic) {
         InsightKind.WARN -> Icons.Outlined.ErrorOutline
         InsightKind.GOOD -> Icons.Outlined.CheckCircle
         InsightKind.INFO -> Icons.Outlined.Info
+    }
+}
+
+/** A count per day. Day names do not fit in the month view. */
+@Composable
+private fun CountBars(values: List<Int>, labels: List<String>, color: Color) {
+    val named = values.size <= 7
+    val max = values.max().coerceAtLeast(1)
+    val g = grow()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (named) 8.dp else 3.dp), verticalAlignment = Alignment.Bottom) {
+        values.forEachIndexed { i, v ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.fillMaxWidth().height((52.dp * (v.toFloat() / max * g)).coerceAtLeast(4.dp)).clip(RoundedCornerShape(5.dp))
+                    .background(if (v > 0) color else C.Border))
+                if (named) Text(labels[i], fontSize = 11.sp, color = if (v > 0) C.Text2 else C.Muted)
+            }
+        }
     }
 }
 

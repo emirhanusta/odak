@@ -59,6 +59,8 @@ import dev.odak.ui.screens.AppDetailScreen
 import dev.odak.ui.screens.AppListScreen
 import dev.odak.ui.screens.BlockScreenSettings
 import dev.odak.ui.screens.BlocksScreen
+import dev.odak.ui.screens.BreakAppsScreen
+import dev.odak.ui.screens.BreaksScreen
 import dev.odak.ui.screens.FocusScreen
 import dev.odak.ui.screens.SchedulesScreen
 import dev.odak.ui.screens.SettingsScreen
@@ -78,7 +80,7 @@ enum class Tab(private val text: () -> String, val icon: ImageVector) {
     val label get() = text()
 }
 
-enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN }
+enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN, BREAKS, BREAK_APPS }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -135,7 +137,7 @@ internal fun Root() {
     val showSetup = sub == Sub.SETUP || !state.onboardingDone
 
     BackHandler(enabled = detail != null || sub != null || tab != Tab.TODAY) {
-        if (detail != null) detail = null else if (sub != null) sub = null else tab = Tab.TODAY
+        if (detail != null) detail = null else if (sub != null) sub = if (sub == Sub.BREAK_APPS) Sub.BREAKS else null else tab = Tab.TODAY
     }
 
     Box(Modifier.fillMaxSize().background(C.Bg).safeDrawingPadding()) {
@@ -150,6 +152,8 @@ internal fun Root() {
             sub == Sub.APPS -> AppListScreen(state, appsForFocus) { sub = null }
             sub == Sub.SCHEDULES -> SchedulesScreen(state) { sub = null }
             sub == Sub.BLOCK_SCREEN -> BlockScreenSettings(state) { sub = null }
+            sub == Sub.BREAKS -> BreaksScreen(state, onBack = { sub = null }, onAdd = { sub = Sub.BREAK_APPS })
+            sub == Sub.BREAK_APPS -> BreakAppsScreen(state) { sub = Sub.BREAKS }
             else -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
                     tabStates.SaveableStateProvider(tab) {
@@ -162,8 +166,9 @@ internal fun Root() {
                                 onSetup = { sub = Sub.SETUP },
                                 onStats = { tab = Tab.STATS },
                                 onBlocks = { tab = Tab.BLOCKS },
+                                onBreaks = { sub = Sub.BREAKS },
                             )
-                            Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { appsForFocus = it; sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES })
+                            Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { appsForFocus = it; sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES }, onBreaks = { sub = Sub.BREAKS })
                             Tab.STATS -> StatsScreen(state) { pkg, p -> detail = pkg to p }
                             Tab.SETTINGS -> SettingsScreen(
                                 state, resume, needsSetup, requestVpn,

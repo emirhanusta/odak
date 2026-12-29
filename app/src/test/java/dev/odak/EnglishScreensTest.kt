@@ -17,7 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.odak.data.BreakRecord
 import dev.odak.data.FocusRecord
+import dev.odak.data.SmartBreaks
 import dev.odak.ui.BottomBar
 import dev.odak.ui.Tab
 import dev.odak.ui.theme.C
@@ -47,7 +49,10 @@ import dev.odak.ui.screens.AppDetailScreen
 import dev.odak.ui.screens.AppListScreen
 import dev.odak.ui.screens.AppRuleEditor
 import dev.odak.ui.screens.BlockScreenSettings
+import dev.odak.ui.BreakScreen
 import dev.odak.ui.screens.BlocksScreen
+import dev.odak.ui.screens.BreakAppsScreen
+import dev.odak.ui.screens.BreaksScreen
 import dev.odak.ui.screens.FocusScreen
 import dev.odak.ui.screens.SchedulesScreen
 import dev.odak.ui.screens.SettingsScreen
@@ -195,6 +200,30 @@ class EnglishScreensTest : ScreenTestBase() {
     @Test fun blockScreenSettings() { render("block-screen-settings", sample) { BlockScreenSettings(it) {} }; assertEnglish() }
     @Test fun strict() { render("strict", sample.copy(strict = StrictConfig(enabled = true)), { tap("Show") }) { StrictScreen(it) {} }; assertEnglish() }
     @Test fun focus() { render("focus", focusing.copy(strict = StrictConfig(enabled = true))) { FocusScreen(it, {}, {}) }; assertEnglish() }
+    /** Six breaks in the last week, each followed by some rest; the last one is still going on. */
+    private val withBreaks get() = System.currentTimeMillis().let { now ->
+        sample.copy(breaks = SmartBreaks(true, mapOf(x to 10, yt to 14), records = listOf(6 to x, 4 to yt, 4 to x, 2 to x, 1 to yt, 1 to x).map { (d, p) ->
+            BreakRecord(p, now - d * 86_400_000L, now - d * 86_400_000L + 600_000, 15, 10)
+        } + BreakRecord(x, now - 60_000, now + 540_000, 15, 10)))
+    }
+    @Test fun smartBreaks() { render("breaks", sample.copy(breaks = SmartBreaks(true, mapOf(yt to 14)))) { BreaksScreen(it, {}, {}) }; assertEnglish() }
+    @Test fun breakApps() { render("break-apps", withBreaks) { BreakAppsScreen(it) {} }; assertEnglish() }
+    @Test fun blocksWithBreaks() { page("blocks-breaks", Tab.BLOCKS, withBreaks) { BlocksScreen(it, {}, {}, {}) } }
+    @Test fun todayDuringABreak() { page("today-break", Tab.TODAY, withBreaks) { TodayScreen(it, false, {}, {}, {}, {}, {}) }; rule.onNodeWithText("X is on a break").assertIsDisplayed() }
+    @Test fun insightsWithBreaks() { page("insights-breaks", Tab.STATS, withBreaks, { tap("Insights") }) { StatsScreen(it) { _, _ -> } } }
+    @Test fun breakScreen() {
+        val s = withBreaks
+        render("break-screen", s) { BreakScreen(s.breaks.records.last(), {}, {}, {}) }
+        assertEnglish()
+        rule.onNodeWithText("5 more minutes").performClick()
+        assertEquals(6, app.store.current.breaks.records.size)
+    }
+    @Test fun breakScreenWhenOver() {
+        render("break-over", withBreaks) { BreakScreen(BreakRecord(x, 0, 600_000, 15, 10), {}, {}, {}) }
+        rule.onNodeWithText("The break is over").assertIsDisplayed()
+        rule.onNodeWithText("5 more minutes").assertDoesNotExist()
+    }
+
     @Test fun blockScreen() {
         val s = focusing.copy(attempts = mapOf(dev.odak.data.Store.dayKey(System.currentTimeMillis()) to mapOf(x to 3)))
         render("block-screen", s) { BlockScreen(x, x, null, "Focus session", s.focus!!.endAt, {}, {}, {}) }

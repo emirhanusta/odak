@@ -86,6 +86,24 @@ class ScreensTest : ScreenTestBase() {
         rule.onNodeWithText("kumar", substring = true).assertDoesNotExist()
     }
 
+    private val breaks = dev.odak.data.SmartBreaks(true, mapOf(x to 10, "com.android.chrome" to 0))
+    @Test fun smartBreaks() = render("breaks", full.copy(breaks = breaks)) { dev.odak.ui.screens.BreaksScreen(it, {}, {}) }
+    @Test fun smartBreakApps() = render("break-apps", full.copy(breaks = breaks)) { dev.odak.ui.screens.BreakAppsScreen(it) {} }
+    /** The row on the block list opens the page, and the first switch there turns the feature on. */
+    @Test fun smartBreaksAreTurnedOnFromTheBlocksPage() {
+        fun settle() = repeat(10) { rule.mainClock.advanceTimeBy(100); Thread.sleep(50) }
+        render("breaks-off", full, {
+            rule.onNodeWithText("Engeller").performClick(); settle()
+            rule.onNodeWithText("Akıllı mola").performClick(); settle()
+            rule.onNodeWithText("Uygulama ekle").performClick(); settle()
+            rule.onAllNodes(androidx.compose.ui.test.isToggleable())[0].performClick(); settle()
+            rule.onNodeWithContentDescription("Geri").performClick(); settle()
+        }) { Root() }
+        rule.onNodeWithText("Senin eklediklerin").assertExists()
+        assertTrue(app.store.current.breaks.enabled)
+        assertEquals(1, app.store.current.breaks.apps.size)
+    }
+
     @Test fun appList() = render("app-list", full) { AppListScreen(it, false) {} }
     @Test fun appRule() = render("app-rule", full) { AppRuleEditor(x, it) {} }
     @Test fun schedules() = render("schedules", full) { SchedulesScreen(it) {} }

@@ -48,8 +48,33 @@ import java.time.LocalDate
 fun AppListScreen(state: OdakState, focusOnly: Boolean, onBack: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
-    var query by rememberSaveable { mutableStateOf("") }
     var ruleFor by rememberSaveable { mutableStateOf<String?>(null) }
+    AppPicker(if (focusOnly) tr(R.string.block_during_focus) else tr(R.string.always_block), tr(R.string.the_switch_blocks_the_app_tap), onBack) { a, ms ->
+        val limit = state.limits[a.pkg]
+        val blocked = a.pkg in state.blockedApps
+        val here = blocked && (a.pkg in state.focusApps) == focusOnly
+        ListRow(
+            title = a.label,
+            text = if (blocked && !here) otherList(focusOnly) else limit?.summary() ?: if (ms >= 60_000) tr(R.string.today_2, Stats.duration(ms)) else null,
+            textColor = if (limit != null) C.Amber else C.Muted,
+            leading = { AppIcon(a.pkg) },
+            onClick = { ruleFor = a.pkg },
+            trailing = {
+                OdakSwitch(here, { on ->
+                    if (!app.actions.setBlockedApp(a.pkg, on, focusOnly)) context.lockedToast(tr(R.string.removing_a_block))
+                })
+            },
+        )
+    }
+    ruleFor?.let { AppRuleSheet(it, state) { ruleFor = null } }
+}
+
+/** Searchable list of every app, the most used today first; [row] gets the app and today's time. */
+@Composable
+internal fun AppPicker(title: String, hint: String, onBack: () -> Unit, row: @Composable (AppInfo, Long) -> Unit) {
+    val app = OdakApp.instance
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
     // The order is fixed when the page opens; rows must not jump when a switch is tapped.
     val apps by produceState<List<Pair<AppInfo, Long>>?>(null) {
         value = withContext(Dispatchers.IO) {
@@ -61,35 +86,18 @@ fun AppListScreen(state: OdakState, focusOnly: Boolean, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubHeader(if (focusOnly) tr(R.string.block_during_focus) else tr(R.string.always_block), onBack)
+        SubHeader(title, onBack)
         SearchField(query, tr(R.string.search)) { query = it }
-        Text(tr(R.string.the_switch_blocks_the_app_tap), fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
+        Text(hint, fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
         val list = apps
         if (list == null) {
             Text(tr(R.string.loading_apps), color = C.Muted)
             return@Column
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(C.Surface)) {
-            items(list.filter { query.isBlank() || it.first.label.contains(query, ignoreCase = true) }, key = { it.first.pkg }) { (a, ms) ->
-                val limit = state.limits[a.pkg]
-                val blocked = a.pkg in state.blockedApps
-                val here = blocked && (a.pkg in state.focusApps) == focusOnly
-                ListRow(
-                    title = a.label,
-                    text = if (blocked && !here) otherList(focusOnly) else limit?.summary() ?: if (ms >= 60_000) tr(R.string.today_2, Stats.duration(ms)) else null,
-                    textColor = if (limit != null) C.Amber else C.Muted,
-                    leading = { AppIcon(a.pkg) },
-                    onClick = { ruleFor = a.pkg },
-                    trailing = {
-                        OdakSwitch(here, { on ->
-                            if (!app.actions.setBlockedApp(a.pkg, on, focusOnly)) context.lockedToast(tr(R.string.removing_a_block))
-                        })
-                    },
-                )
-            }
+            items(list.filter { query.isBlank() || it.first.label.contains(query, ignoreCase = true) }, key = { it.first.pkg }) { (a, ms) -> row(a, ms) }
         }
     }
-    ruleFor?.let { AppRuleSheet(it, state) { ruleFor = null } }
 }
 
 @Composable

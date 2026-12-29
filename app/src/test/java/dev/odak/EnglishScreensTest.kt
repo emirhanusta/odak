@@ -148,13 +148,13 @@ class EnglishScreensTest : ScreenTestBase() {
     @Test fun blocksAlways() { page("blocks-always", Tab.BLOCKS) { BlocksScreen(it, {}, {}, {}) } }
     @Test fun blocksFocus() { page("blocks-focus", Tab.BLOCKS, act = { tap("During focus") }) { BlocksScreen(it, {}, {}, {}) } }
     /** Short video and feed blocks, scrolled to the end of the page. */
-    @Test fun feeds() = page("feeds", Tab.BLOCKS, sample.copy(shortsBlocked = ShortForm.all.map { it.key }.toSet()), {
+    @Test fun feeds() = page("feeds", Tab.BLOCKS, sample.copy(shortsBlocked = ShortForm.entries.map { it.key }.toSet()), {
         // performScrollTo never ends because the clock is moved by hand; scroll with a finger.
         repeat(3) {
             rule.onRoot().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f) }
             rule.mainClock.advanceTimeBy(1500)
         }
-        rule.onNodeWithText(ShortForm.all.last().hint).assertIsDisplayed()
+        rule.onNodeWithText(ShortForm.entries.last().hint).assertIsDisplayed()
     }) { BlocksScreen(it, {}, {}, {}) }
     /** The duration panel, opened from the bottom over the page as in the app. */
     @Test fun customTime() {

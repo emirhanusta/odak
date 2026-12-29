@@ -1,7 +1,5 @@
 package dev.odak
 
-import dev.odak.core.Edition
-import dev.odak.core.ShortForm
 import dev.odak.service.SwipeMeter
 import dev.odak.service.TabSwitch
 import org.junit.Assert.assertEquals
@@ -12,12 +10,6 @@ import org.junit.Test
 /** Decisions of the feed curtain and of video scrolling. */
 class FeedRulesTest {
     private val t = 1_000_000L
-
-    @Test fun xFeedsAreOfferedOnlyWhereTheEditionHasThem() {
-        assertEquals(Edition.X_FEEDS, ShortForm.all.any { it.app == "X" })
-        assertEquals(Edition.X_FEEDS, ShortForm.forPackage("com.twitter.android").isNotEmpty())
-        assertEquals(Edition.X_FEEDS, ShortForm.byKey("x_for_you") != null)
-    }
 
     @Test fun curtainStaysUntilTheOtherTabHasSettled() {
         val tab = TabSwitch()

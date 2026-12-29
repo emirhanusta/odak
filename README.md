@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/no%20ads-no%20account-F2A65A" alt="No ads, no account">
 </p>
 
-Odak is a free app and site blocker for Android 13 and later. It blocks apps, websites and words, sets daily limits, runs focus sessions and shows your screen time. It can also block just Shorts and Reels and leave the rest of YouTube and Instagram working. No account, no ads, no analytics.
+Odak is a free app and site blocker for Android 13 and later. It blocks apps, websites and words, sets daily limits, runs focus sessions and shows your screen time. It can also block just the Shorts, Reels and "For you" feeds and leave the rest of YouTube, Instagram and X working. No account, no ads, no analytics.
 
 <p align="center">
   <img src="docs/screenshots/today.png" width="180" alt="Today: active blocks, focus timer, screen time and limits">
@@ -27,12 +27,16 @@ Often the problem is not the app but one part of it. Odak removes that part and 
 
 <table>
 <tr>
-<td width="210"><img src="docs/screenshots/feeds.png" width="180" alt="Short videos and feeds: YouTube Shorts and Instagram Reels, both blocked"></td>
+<td width="210"><img src="docs/screenshots/feeds.png" width="180" alt="Short videos and feeds: YouTube Shorts, Instagram Reels, X For you and X video scrolling, all blocked"></td>
 <td>
 
 **YouTube Shorts**<br>Leaves the Shorts player as soon as it opens.
 
 **Instagram Reels**<br>Leaves the Reels player as soon as it opens.
+
+**X "For you"** (experimental)<br>Covers the feed and switches you to the Following tab.
+
+**X video scrolling** (experimental)<br>Plays the video you opened, and closes it when you swipe to the next one.
 
 Each one has its own switch under Blocks > **Short videos and feeds**. Block it all the time, or only during focus sessions and schedules.
 
@@ -115,7 +119,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 ## Features
 
 <table>
-<tr><td width="58"><img src="docs/icons/feeds.svg" width="42" alt=""></td><td><b>Short videos and feeds</b><br>YouTube Shorts and Instagram Reels, with the rest of the app left alone</td></tr>
+<tr><td width="58"><img src="docs/icons/feeds.svg" width="42" alt=""></td><td><b>Short videos and feeds</b><br>YouTube Shorts, Instagram Reels, the X "For you" tab and X video scrolling, with the rest of the app left alone</td></tr>
 <tr><td width="58"><img src="docs/icons/apps.svg" width="42" alt=""></td><td><b>Apps</b><br>Always blocked, or only during focus sessions and schedules</td></tr>
 <tr><td width="58"><img src="docs/icons/limits.svg" width="42" alt=""></td><td><b>Limits</b><br>Minutes per day, opens per day, opens per hour</td></tr>
 <tr><td width="58"><img src="docs/icons/sites.svg" width="42" alt=""></td><td><b>Sites and words</b><br>A DNS filter for every browser, plus an address bar check in Chrome, Brave, Edge, Firefox, Samsung Internet, Opera and DuckDuckGo</td></tr>
@@ -148,7 +152,7 @@ Usage data, blocks and settings are stored only on your phone. Odak has no serve
 - Android keeps detailed usage data for only a few days. Odak saves a summary every day, so the monthly view fills in over time.
 - The DNS filter is bypassed when Private DNS is set to a specific server, or when a browser uses its own secure DNS provider. The address bar check still works.
 - Only one VPN can run at a time on Android, so the site filter cannot run together with another VPN app.
-- Feed blocking depends on the layout of the other apps and can break when they change.
+- Feed blocking depends on the layout of the other apps and can break when they change. The X blocks are experimental, and the "For you" block works only when X is set to English or Turkish.
 - Schedules apply to the whole *During focus* list. There is no separate list per schedule.
 
 ## Build

@@ -142,7 +142,7 @@ class Store(context: Context) {
                 unlockRequestAt = if (o.has("unlockRequestAt")) o.getLong("unlockRequestAt") else null,
                 strictPausedUntil = o.optLong("strictPausedUntil"),
                 siteFilterEnabled = o.optBoolean("siteFilterEnabled"),
-                // A feed that this edition does not offer must not look enabled or be counted.
+                // A feed that this version does not know must not look enabled or be counted.
                 shortsBlocked = o.optJSONArray("shortsBlocked").strings().filter { ShortForm.byKey(it) != null }.toSet(),
                 focusApps = focusOnly("focusApps", "appsAlways", "blockedApps"),
                 focusSites = focusOnly("focusSites", "sitesAlways", "blockedSites", "keywords"),

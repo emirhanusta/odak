@@ -84,7 +84,7 @@ data class OdakState(
     val focusShorts: Set<String> = emptySet(),
     /** Engel ekranında "bunun yerine" önerilen uygulamalar (en fazla 2). */
     val suggestedApps: List<String> = emptyList(),
-    /** Site ve kelime adları listede ve engel ekranında bulanık gösterilsin mi? */
+    /** Site ve kelime adları listede ve engel ekranında yıldızla gizlensin mi? */
     val hideSiteNames: Boolean = true,
     /** Engel ekranındaki mesaj; boşsa seçili dildeki hazır mesaj gösterilir ([messageText]). */
     val message: String = "",
@@ -117,3 +117,6 @@ data class BlockReason(
         BlockKind.LIMIT_HOURLY -> trn(R.plurals.hourly_limit_of_opens_reached, limit)
     }
 }
+
+/** Gizlenen site ya da kelime: harfler yıldız olur, nokta kalır ki site kelimeden ayrılabilsin. */
+fun maskName(name: String): String = name.map { if (it == '.') '.' else '*' }.joinToString("")

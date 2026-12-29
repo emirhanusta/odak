@@ -4,9 +4,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import dev.odak.R
+import dev.odak.data.maskName
 import dev.odak.tr
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -153,14 +152,9 @@ internal fun BlockScreen(
             ) { Icon(Icons.Outlined.Lock, null, tint = Color(0xFF0B0D12), modifier = Modifier.size(18.dp)) }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (site != null && state.hideSiteNames) {
-                // Site adı tetikleyici olabilir: bulanık göster.
-                Text(label, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    modifier = Modifier.blur(10.dp, BlurredEdgeTreatment.Unbounded))
-                Text(tr(R.string.is_blocked_right_now), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            } else {
-                Text(tr(R.string.is_blocked_right_now_2, label), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
-            }
+            // Site adı tetikleyici olabilir: yıldızla gizle.
+            val shown = if (site != null && state.hideSiteNames) maskName(label) else label
+            Text(tr(R.string.is_blocked_right_now_2, shown), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
             val untilText = if (until > now) {
                 val t = java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault())
                 tr(R.string.until, Stats.clock(t.hour * 60 + t.minute))

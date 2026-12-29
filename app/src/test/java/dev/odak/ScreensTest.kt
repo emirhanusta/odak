@@ -76,6 +76,16 @@ class ScreensTest : ScreenTestBase() {
         full.copy(focusApps = full.blockedApps, focusSites = setOf("haber.net"), focusShorts = setOf("youtube"), hideSiteNames = false),
         { rule.onNodeWithText("Odak sırasında").performClick() }) { BlocksScreen(it, {}, {}, {}) }
     @Test fun blocksEmpty() = render("blocks-empty", OdakState()) { BlocksScreen(it, {}, {}, {}) }
+    /** Gizliyken ad ekranda hiç bulunmaz; kapatılınca olduğu gibi görünür. */
+    @Test fun hiddenSiteNamesAreStars() {
+        val s = OdakState(blockedSites = listOf("ornek.com"), keywords = listOf("kumar"))
+        render("blocks-hidden", s) { BlocksScreen(it, {}, {}, {}) }
+        rule.onNodeWithText("*****.***").assertExists()
+        rule.onNodeWithText("*****").assertExists()
+        rule.onNodeWithText("ornek.com", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("kumar", substring = true).assertDoesNotExist()
+    }
+
     @Test fun appList() = render("app-list", full) { AppListScreen(it, false) {} }
     @Test fun appRule() = render("app-rule", full) { AppRuleEditor(x, it) {} }
     @Test fun schedules() = render("schedules", full) { SchedulesScreen(it) {} }

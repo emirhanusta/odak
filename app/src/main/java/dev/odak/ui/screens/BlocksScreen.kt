@@ -1,6 +1,7 @@
 package dev.odak.ui.screens
 
 import dev.odak.R
+import dev.odak.data.maskName
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
@@ -43,8 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -233,9 +232,8 @@ private fun NameChip(name: String, hidden: Boolean, onClick: () -> Unit) {
         Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(C.Surface2).clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Ad tetikleyici olabilir: varsayılan olarak bulanık.
-        Text(name, fontSize = 14.sp, color = C.Text2,
-            modifier = if (hidden) Modifier.blur(7.dp, BlurredEdgeTreatment.Unbounded) else Modifier)
+        // Ad tetikleyici olabilir: varsayılan olarak yıldızla gizli.
+        Text(if (hidden) maskName(name) else name, fontSize = 14.sp, color = C.Text2)
     }
 }
 

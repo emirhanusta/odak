@@ -150,7 +150,6 @@
     <string name="once_the_limit_is_reached_it">%1$s. Once the limit is reached it is blocked until the end of the day.</string>
     <string name="strict_mode_is_on_disabling_odak">Strict mode is on. Disabling Odak goes against your own rules.</string>
     <string name="uninstall_protection_will_be_turned_off">Uninstall protection will be turned off.</string>
-    <string name="is_blocked_right_now">is blocked right now</string>
     <string name="is_blocked_right_now_2">%1$s is blocked right now</string>
     <string name="until">, until %1$s.</string>
     <string name="attempts_today">attempts today</string>
@@ -292,7 +291,7 @@
     <string name="blocks_sites_in_every_browser_a">Blocks sites in every browser. Runs on the phone itself, without an outside VPN server.</string>
     <string name="turning_off_the_site_filter">turning off the site filter</string>
     <string name="hide_site_names">Hide site names</string>
-    <string name="blocked_sites_and_words_are_shown">Blocked sites and words are shown blurred</string>
+    <string name="blocked_sites_and_words_are_shown">Blocked sites and words are shown as ***</string>
     <string name="permissions">Permissions</string>
     <string name="a_permission_is_missing">A permission is missing</string>
     <string name="all_required_permissions_granted">All required permissions granted</string>

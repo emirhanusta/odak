@@ -149,7 +149,6 @@
     <string name="once_the_limit_is_reached_it">%1$s. Limit dolunca gün sonuna kadar engellenecek.</string>
     <string name="strict_mode_is_on_disabling_odak">Sıkı mod açık. Odak\'ı devre dışı bırakmak kurallarına aykırı.</string>
     <string name="uninstall_protection_will_be_turned_off">Kaldırma koruması kapanacak.</string>
-    <string name="is_blocked_right_now">şu an engelli</string>
     <string name="is_blocked_right_now_2">%1$s şu an engelli</string>
     <string name="until">" %1$s\'e kadar açık."</string>
     <string name="attempts_today">bugünkü deneme</string>
@@ -291,7 +290,7 @@
     <string name="blocks_sites_in_every_browser_a">Siteleri tüm tarayıcılarda engeller. Telefonun içinde çalışır, dış bir VPN sunucusu kullanmaz.</string>
     <string name="turning_off_the_site_filter">site filtresini kapatmak</string>
     <string name="hide_site_names">Site adlarını gizle</string>
-    <string name="blocked_sites_and_words_are_shown">Engelli site ve kelimeler bulanık görünür</string>
+    <string name="blocked_sites_and_words_are_shown">Engelli site ve kelimeler *** olarak görünür</string>
     <string name="permissions">İzinler</string>
     <string name="a_permission_is_missing">Eksik izin var</string>
     <string name="all_required_permissions_granted">Gerekli izinler verildi</string>

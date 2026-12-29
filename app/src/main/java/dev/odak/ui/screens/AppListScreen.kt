@@ -1,5 +1,7 @@
 package dev.odak.ui.screens
 
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,12 +61,12 @@ fun AppListScreen(state: OdakState, focusOnly: Boolean, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubHeader(if (focusOnly) "Odak sırasında engelle" else "Her zaman engelle", onBack)
-        SearchField(query, "Ara") { query = it }
-        Text("Anahtar uygulamayı engeller. Süre ya da açılış limiti için ada dokun.", fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
+        SubHeader(if (focusOnly) tr(R.string.block_during_focus) else tr(R.string.always_block), onBack)
+        SearchField(query, tr(R.string.search)) { query = it }
+        Text(tr(R.string.the_switch_blocks_the_app_tap), fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp)
         val list = apps
         if (list == null) {
-            Text("Uygulamalar yükleniyor…", color = C.Muted)
+            Text(tr(R.string.loading_apps), color = C.Muted)
             return@Column
         }
         LazyColumn(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)).background(C.Surface)) {
@@ -74,13 +76,13 @@ fun AppListScreen(state: OdakState, focusOnly: Boolean, onBack: () -> Unit) {
                 val here = blocked && (a.pkg in state.focusApps) == focusOnly
                 ListRow(
                     title = a.label,
-                    text = if (blocked && !here) otherList(focusOnly) else limit?.summary() ?: if (ms >= 60_000) "Bugün ${Stats.duration(ms)}" else null,
+                    text = if (blocked && !here) otherList(focusOnly) else limit?.summary() ?: if (ms >= 60_000) tr(R.string.today_2, Stats.duration(ms)) else null,
                     textColor = if (limit != null) C.Amber else C.Muted,
                     leading = { AppIcon(a.pkg) },
                     onClick = { ruleFor = a.pkg },
                     trailing = {
                         OdakSwitch(here, { on ->
-                            if (!app.actions.setBlockedApp(a.pkg, on, focusOnly)) context.lockedToast("engeli kaldırmak")
+                            if (!app.actions.setBlockedApp(a.pkg, on, focusOnly)) context.lockedToast(tr(R.string.removing_a_block))
                         })
                     },
                 )

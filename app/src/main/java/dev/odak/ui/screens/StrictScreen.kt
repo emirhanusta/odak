@@ -1,5 +1,8 @@
 package dev.odak.ui.screens
 
+import dev.odak.core.Stats
+import dev.odak.R
+import dev.odak.tr
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
@@ -62,8 +65,7 @@ import dev.odak.ui.theme.C
 import dev.odak.ui.toast
 import kotlinx.coroutines.delay
 
-const val UNLOCK_TEXT = "Şu an odaklanmak için kendime bir söz verdim. Bu kilidi açıyorum çünkü gerçekten " +
-    "gerekli bir işim var, sadece canım sıkıldığı için değil. Bitirdiğimde telefonu bırakıp asıl işime dönüyorum."
+val UNLOCK_TEXT get() = tr(R.string.i_promised_myself_that_i_would)
 
 @Composable
 fun StrictScreen(state: OdakState, onBack: () -> Unit) {
@@ -86,7 +88,7 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SubHeader("Sıkı mod", onBack)
+        SubHeader(tr(R.string.strict_mode), onBack)
 
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
@@ -101,55 +103,55 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Outlined.Lock, null, tint = if (s.enabled) C.Bg else C.Muted) }
                 Column(Modifier.weight(1f)) {
-                    Text(if (s.enabled) "Sıkı mod açık" else "Sıkı mod kapalı", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (s.enabled) tr(R.string.strict_mode_on_2) else tr(R.string.strict_mode_off), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         when {
-                            locked -> "Aktif oturum ve kurallar bitene kadar gevşetilemez"
-                            s.enabled -> "Bir oturum veya program başlayınca kilitler devreye girer"
-                            else -> "Kuralları istediğin zaman değiştirebilirsin"
+                            locked -> tr(R.string.cannot_be_loosened_until_the_active)
+                            s.enabled -> tr(R.string.the_locks_apply_once_a_session)
+                            else -> tr(R.string.you_can_change_your_rules_at)
                         }, fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp,
                     )
                 }
-                OdakSwitch(s.enabled, { on -> if (!app.actions.setStrictEnabled(on)) context.lockedToast("sıkı modu kapatmak") })
+                OdakSwitch(s.enabled, { on -> if (!app.actions.setStrictEnabled(on)) context.lockedToast(tr(R.string.turning_off_strict_mode)) })
             }
             if (state.strictPausedUntil > now) {
-                Text("Kilitler ${(state.strictPausedUntil - now) / 60_000 + 1} dk daha askıda.", fontSize = 12.sp, color = C.Amber)
+                Text(tr(R.string.the_locks_are_paused_for_another, (state.strictPausedUntil - now) / 60_000 + 1), fontSize = 12.sp, color = C.Amber)
             }
         }
 
         if (locked) EscapePanel(state, now)
 
-        SectionTitle("Acil durumda kilidi açma")
+        SectionTitle(tr(R.string.emergency_unlock))
         val modes = listOf(EscapeMode.NONE, EscapeMode.WAIT, EscapeMode.TYPE)
-        Segmented(listOf("Yok", "10 dk bekle", "Metin yaz"), modes.indexOf(s.escape)) { i ->
-            change("kilit açma yolunu kolaylaştırmak") { it.copy(escape = modes[i]) }
+        Segmented(listOf(tr(R.string.none), tr(R.string.wait_10_min), tr(R.string.type_a_text)), modes.indexOf(s.escape)) { i ->
+            change(tr(R.string.making_the_unlock_easier)) { it.copy(escape = modes[i]) }
         }
         Text(
             when (s.escape) {
-                EscapeMode.NONE -> "Süre bitene kadar kilit açılamaz."
-                EscapeMode.WAIT -> "İstekten 10 dakika sonra kilitler 15 dakikalığına kalkar."
-                EscapeMode.TYPE -> "Uzun bir paragrafı hatasız yazınca kilitler 15 dakikalığına kalkar."
+                EscapeMode.NONE -> tr(R.string.the_locks_cannot_be_opened_until)
+                EscapeMode.WAIT -> tr(R.string.the_locks_lift_for_15_minutes)
+                EscapeMode.TYPE -> tr(R.string.the_locks_lift_for_15_minutes_2)
             }, fontSize = 13.sp, color = C.Muted, lineHeight = 18.sp,
         )
 
         val locks = listOf(s.lockSession, s.lockList, s.lockRules, s.lockSettings, s.lockUninstall, s.lockClock)
         ListCard {
-            ListRow("Neler kilitlensin?", "${locks.count { it }} / ${locks.size} kilit seçili", onClick = { showLocks = !showLocks },
-                trailing = { Text(if (showLocks) "Gizle" else "Göster", fontSize = 13.sp, color = C.Mint) })
+            ListRow(tr(R.string.what_should_be_locked), tr(R.string.of_locks_selected, locks.count { it }, locks.size), onClick = { showLocks = !showLocks },
+                trailing = { Text(if (showLocks) tr(R.string.hide) else tr(R.string.show), fontSize = 13.sp, color = C.Mint) })
             if (showLocks) {
-                LockRow("Odak oturumunu erken bitirme", s.lockSession) { v -> change("bu ayar") { it.copy(lockSession = v) } }
-                LockRow("Engel kaldırma", s.lockList) { v -> change("bu ayar") { it.copy(lockList = v) } }
-                LockRow("Program ve limitleri gevşetme", s.lockRules) { v -> change("bu ayar") { it.copy(lockRules = v) } }
-                LockRow("Odak'ın telefon ayarları", s.lockSettings) { v -> change("bu ayar") { it.copy(lockSettings = v) } }
-                LockRow("Odak'ı silme", s.lockUninstall) { v -> change("bu ayar") { it.copy(lockUninstall = v) } }
-                LockRow("Saat ve tarih ayarları", s.lockClock) { v -> change("bu ayar") { it.copy(lockClock = v) } }
+                LockRow(tr(R.string.ending_a_focus_session_early), s.lockSession) { v -> change(tr(R.string.this_setting)) { it.copy(lockSession = v) } }
+                LockRow(tr(R.string.removing_blocks), s.lockList) { v -> change(tr(R.string.this_setting)) { it.copy(lockList = v) } }
+                LockRow(tr(R.string.loosening_schedules_and_limits), s.lockRules) { v -> change(tr(R.string.this_setting)) { it.copy(lockRules = v) } }
+                LockRow(tr(R.string.odaks_phone_settings), s.lockSettings) { v -> change(tr(R.string.this_setting)) { it.copy(lockSettings = v) } }
+                LockRow(tr(R.string.uninstalling_odak), s.lockUninstall) { v -> change(tr(R.string.this_setting)) { it.copy(lockUninstall = v) } }
+                LockRow(tr(R.string.date_and_time_settings), s.lockClock) { v -> change(tr(R.string.this_setting)) { it.copy(lockClock = v) } }
             }
         }
 
         OdakCard(padding = 14.dp, radius = 16.dp, onClick = if (adminOn) null else ({
             context.startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, ComponentName(context, OdakAdminReceiver::class.java))
-                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Sıkı mod açıkken Odak'ın kaldırılmasını önler."))
+                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, tr(R.string.keeps_odak_from_being_uninstalled_while)))
         })) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (adminOn) C.MintDark else C.AmberDark),
@@ -157,9 +159,9 @@ fun StrictScreen(state: OdakState, onBack: () -> Unit) {
                     Icon(Icons.Outlined.VerifiedUser, null, tint = if (adminOn) C.Mint else C.Amber, modifier = Modifier.size(20.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(if (adminOn) "Kaldırma koruması açık" else "Kaldırma koruması kapalı", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(if (adminOn) "Cihaz yöneticisi izni sayesinde uygulama doğrudan silinemez."
-                    else "Açmak için dokun: cihaz yöneticisi izni ister.", fontSize = 12.sp, color = C.Muted)
+                    Text(if (adminOn) tr(R.string.uninstall_protection_on) else tr(R.string.uninstall_protection_off), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(if (adminOn) tr(R.string.with_the_device_admin_permission_the)
+                    else tr(R.string.tap_to_turn_on_asks_for), fontSize = 12.sp, color = C.Muted)
                 }
             }
         }
@@ -179,19 +181,19 @@ private fun EscapePanel(state: OdakState, now: Long) {
     val app = OdakApp.instance
     val context = LocalContext.current
     OdakCard(color = C.AmberDark) {
-        Text("Kilidi şimdi aç", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.unlock_now), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         when (state.strict.escape) {
-            EscapeMode.NONE -> Text("Kilit açma kapalı. Oturum ve kurallar bitince kilitler kendiliğinden kalkar.",
+            EscapeMode.NONE -> Text(tr(R.string.unlocking_is_off_the_locks_lift),
                 fontSize = 13.sp, color = C.Text2)
             EscapeMode.WAIT -> {
                 val req = state.unlockRequestAt
                 if (req == null) {
-                    Text("İsteği başlat, 10 dakika sonra kilitler 15 dk askıya alınır.", fontSize = 13.sp, color = C.Text2)
-                    PrimaryButton("10 dakikalık beklemeyi başlat", onClick = { app.actions.requestUnlockWait() })
+                    Text(tr(R.string.start_the_request_after_10_minutes), fontSize = 13.sp, color = C.Text2)
+                    PrimaryButton(tr(R.string.start_the_10_minute_wait), onClick = { app.actions.requestUnlockWait() })
                 } else {
                     val left = (req + Rules.UNLOCK_WAIT_MS - now).coerceAtLeast(0)
-                    Text("Kalan bekleme: %02d:%02d".format(left / 60_000, (left / 1000) % 60), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    SecondaryButton("Vazgeç", onClick = { app.actions.cancelUnlock() })
+                    Text(tr(R.string.time_left, Stats.countdown(left)), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    SecondaryButton(tr(R.string.cancel), onClick = { app.actions.cancelUnlock() })
                 }
             }
             EscapeMode.TYPE -> {
@@ -199,11 +201,11 @@ private fun EscapePanel(state: OdakState, now: Long) {
                 Text(UNLOCK_TEXT, fontSize = 13.sp, color = C.Text2, lineHeight = 19.sp)
                 OutlinedTextField(
                     typed, { typed = it }, modifier = Modifier.fillMaxWidth(), minLines = 4,
-                    placeholder = { Text("Yukarıdaki metni aynen yaz") },
+                    placeholder = { Text(tr(R.string.type_the_text_above_exactly)) },
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Mint, unfocusedBorderColor = C.Border),
                 )
-                PrimaryButton("Kilidi aç", enabled = typed.trim() == UNLOCK_TEXT, onClick = {
-                    app.actions.unlockByTyping(); context.toast("Kilitler 15 dk askıya alındı")
+                PrimaryButton(tr(R.string.unlock), enabled = typed.trim() == UNLOCK_TEXT, onClick = {
+                    app.actions.unlockByTyping(); context.toast(tr(R.string.locks_paused_for_15_min))
                 })
             }
         }

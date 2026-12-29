@@ -1,5 +1,8 @@
 package dev.odak.data
 
+import dev.odak.R
+import dev.odak.tr
+import dev.odak.trn
 import java.util.UUID
 
 /** Haftanın günleri bit maskesi: Pazartesi = bit 0 ... Pazar = bit 6. */
@@ -23,9 +26,9 @@ data class AppLimit(
 
     /** Ekranda gösterilen kısa özet, ör. "Günde 30 dk · saatte 3 açılış". */
     fun summary(): String = listOfNotNull(
-        minutes.takeIf { it > 0 }?.let { "günde $it dk" },
-        opens.takeIf { it > 0 }?.let { "günde $it açılış" },
-        opensPerHour.takeIf { it > 0 }?.let { "saatte $it açılış" },
+        minutes.takeIf { it > 0 }?.let { tr(R.string.min_a_day, it) },
+        opens.takeIf { it > 0 }?.let { trn(R.plurals.opens_a_day, it) },
+        opensPerHour.takeIf { it > 0 }?.let { trn(R.plurals.opens_an_hour, it) },
     ).joinToString(" · ").replaceFirstChar { it.uppercase() }
 }
 
@@ -83,11 +86,14 @@ data class OdakState(
     val suggestedApps: List<String> = emptyList(),
     /** Site ve kelime adları listede ve engel ekranında bulanık gösterilsin mi? */
     val hideSiteNames: Boolean = true,
-    val message: String = "Bir nefes al. Buraya neden geldin?",
+    /** Engel ekranındaki mesaj; boşsa seçili dildeki hazır mesaj gösterilir ([messageText]). */
+    val message: String = "",
     /** gün (yyyy-MM-dd) -> pkg (veya site:alanadı) -> engellenen deneme sayısı */
     val attempts: Map<String, Map<String, Int>> = emptyMap(),
     val onboardingDone: Boolean = false,
 ) {
+    val messageText: String get() = message.ifBlank { tr(R.string.take_a_breath_why_did_you) }
+
     fun appAlwaysBlocked(pkg: String): Boolean = pkg in blockedApps && pkg !in focusApps
 }
 
@@ -95,7 +101,17 @@ enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_H
 
 data class BlockReason(
     val kind: BlockKind,
-    val title: String,
     /** Engelin biteceği an; bilinmiyorsa null. */
     val until: Long?,
-)
+    val schedule: String = "",
+    val limit: Int = 0,
+) {
+    val title: String get() = when (kind) {
+        BlockKind.FOCUS -> tr(R.string.focus_session)
+        BlockKind.SCHEDULE -> tr(R.string.schedule, schedule)
+        BlockKind.ALWAYS -> tr(R.string.on_your_block_list)
+        BlockKind.LIMIT_TIME -> tr(R.string.daily_limit_of_min_reached, limit)
+        BlockKind.LIMIT_OPENS -> trn(R.plurals.daily_limit_of_opens_reached, limit)
+        BlockKind.LIMIT_HOURLY -> trn(R.plurals.hourly_limit_of_opens_reached, limit)
+    }
+}

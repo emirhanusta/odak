@@ -1,5 +1,7 @@
 package dev.odak.ui
 
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -100,7 +102,7 @@ class BlockActivity : ComponentActivity() {
 }
 
 @Composable
-private fun BlockScreen(
+internal fun BlockScreen(
     pkg: String, key: String, site: String?, title: String, until: Long,
     onHome: () -> Unit, onAllowed: () -> Unit, onOpen: (String) -> Unit,
 ) {
@@ -147,27 +149,27 @@ private fun BlockScreen(
                 // Site adı tetikleyici olabilir: bulanık göster.
                 Text(label, fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                     modifier = Modifier.blur(10.dp, BlurredEdgeTreatment.Unbounded))
-                Text("şu an engelli", fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(tr(R.string.is_blocked_right_now), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             } else {
-                Text("$label şu an engelli", fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
+                Text(tr(R.string.is_blocked_right_now_2, label), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 32.sp)
             }
             val untilText = if (until > now) {
                 val t = java.time.Instant.ofEpochMilli(until).atZone(java.time.ZoneId.systemDefault())
-                " %02d:%02d'e kadar açık.".format(t.hour, t.minute)
+                tr(R.string.until, Stats.clock(t.hour * 60 + t.minute))
             } else ""
             Text(title + untilText, fontSize = 15.sp, color = C.Muted, textAlign = TextAlign.Center)
         }
         OdakCard(color = Color(0xFF151A21), radius = 18.dp) {
-            Text(state.message, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp)
+            Text(state.messageText, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151A21)).padding(14.dp)) {
-                Text("$attempts.", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Amber)
-                Text("bugünkü deneme", fontSize = 12.sp, color = C.Muted)
+                Text("$attempts", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = C.Amber)
+                Text(tr(R.string.attempts_today), fontSize = 12.sp, color = C.Muted)
             }
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF151A21)).padding(14.dp)) {
                 Text(if (until > now) Stats.duration(until - now) else "–", fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("engelin bitmesine", fontSize = 12.sp, color = C.Muted)
+                Text(tr(R.string.until_the_block_ends), fontSize = 12.sp, color = C.Muted)
             }
         }
         val suggestions = remember(state.suggestedApps) {
@@ -175,7 +177,7 @@ private fun BlockScreen(
         }
         if (suggestions.isNotEmpty()) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Bunun yerine", fontSize = 13.sp, color = C.Muted)
+                Text(tr(R.string.instead), fontSize = 13.sp, color = C.Muted)
                 suggestions.forEach { p ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.MintDark)
@@ -183,7 +185,7 @@ private fun BlockScreen(
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         AppIcon(p, 40.dp)
-                        Text("${app.catalog.label(p)} aç", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.Mint,
+                        Text(tr(R.string.open, app.catalog.label(p)), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = C.Mint,
                             modifier = Modifier.weight(1f))
                         Text("›", fontSize = 22.sp, color = C.Mint)
                     }
@@ -191,16 +193,16 @@ private fun BlockScreen(
             }
         }
         Spacer(Modifier.weight(1f))
-        PrimaryButton("Ana ekrana dön", onClick = onHome)
+        PrimaryButton(tr(R.string.go_to_home_screen), onClick = onHome)
         if (canAsk) {
             SecondaryButton(
-                if (waitLeft > 0) "$waitLeft sn bekle…" else "5 dakika izin iste (30 sn bekleme)",
+                if (waitLeft > 0) tr(R.string.wait_s, waitLeft) else tr(R.string.ask_for_5_minutes_30_s),
                 enabled = waitLeft <= 0,
                 onClick = { waitLeft = 30 },
             )
-            Text("İzin bitince engel kendiliğinden geri gelir.", fontSize = 12.sp, color = C.Muted)
+            Text(tr(R.string.the_block_returns_by_itself_when), fontSize = 12.sp, color = C.Muted)
         } else if (site == null) {
-            Text("Sıkı mod açıkken izin istenemez.", fontSize = 12.sp, color = C.Muted)
+            Text(tr(R.string.you_cannot_ask_for_time_while), fontSize = 12.sp, color = C.Muted)
         }
     }
 }

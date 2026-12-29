@@ -1,5 +1,7 @@
 package dev.odak.ui.screens
 
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +77,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Geri", tint = C.Text)
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr(R.string.back), tint = C.Text)
             }
             AppIcon(pkg, 44.dp)
             Column(Modifier.weight(1f)) {
@@ -87,8 +89,8 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
             val blocked = pkg in state.blockedApps
             val limit = state.limits[pkg]
             ListRow(
-                when { blocked -> blockedLabel(state, pkg, System.currentTimeMillis()); limit != null -> limit.summary(); else -> "Kural yok" },
-                if (blocked || limit != null) "Değiştirmek için dokun" else "Engellemek ya da limit koymak için dokun",
+                when { blocked -> blockedLabel(state, pkg, System.currentTimeMillis()); limit != null -> limit.summary(); else -> tr(R.string.no_rule) },
+                if (blocked || limit != null) tr(R.string.tap_to_change) else tr(R.string.tap_to_block_it_or_set),
                 onClick = { showLimit = true },
             )
         }
@@ -96,22 +98,22 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
 
         val r = report
         if (r == null) {
-            Text("Hesaplanıyor…", color = C.Muted)
+            Text(tr(R.string.calculating), color = C.Muted)
             return@Column
         }
 
         // Toplam ve çubuklar
         OdakCard {
-            Text(if (r.period == Period.DAY) "Bugün" else "Günlük ortalama", fontSize = 13.sp, color = C.Muted)
+            Text(if (r.period == Period.DAY) tr(R.string.today) else tr(R.string.daily_average), fontSize = 13.sp, color = C.Muted)
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(Stats.duration(if (r.period == Period.DAY) r.totalMs else r.avgPerDayMs).ifEmpty { "0 dk" },
+                Text(Stats.duration(if (r.period == Period.DAY) r.totalMs else r.avgPerDayMs).ifEmpty { tr(R.string.n_0_min) },
                     fontSize = 32.sp, fontWeight = FontWeight.Bold)
                 r.change?.let {
-                    Text((if (it <= 0) "↓ %${-it} " else "↑ %$it ") + r.changeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    Text((if (it <= 0) "↓ " else "↑ ") + tr(R.string.percent, kotlin.math.abs(it)) + " " + r.changeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                         color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
                 }
             }
-            if (r.period != Period.DAY) Text("Dönem toplamı ${Stats.duration(r.totalMs).ifEmpty { "0 dk" }} · ${r.daysUsed}/${r.dayCount} gün kullanıldı",
+            if (r.period != Period.DAY) Text(tr(R.string.in_total_used_on_days, Stats.duration(r.totalMs).ifEmpty { tr(R.string.n_0_min) }, r.daysUsed, r.dayCount),
                 fontSize = 12.sp, color = C.Muted)
             Text(r.barsLabel, fontSize = 12.sp, color = C.Muted)
             Bars(r)
@@ -119,25 +121,25 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Tile(Modifier.weight(1f), if (r.period == Period.DAY) r.opens.toString() else roundCount(r.opensPerDay),
-                if (r.period == Period.DAY) "açılış" else "açılış / gün")
-            Tile(Modifier.weight(1f), "%${r.sharePct}", "ekran süresindeki payı")
-            Tile(Modifier.weight(1f), r.attempts.toString(), "engellenen deneme", if (r.attempts > 0) C.Amber else C.Text)
+                if (r.period == Period.DAY) tr(R.string.opens) else tr(R.string.opens_day))
+            Tile(Modifier.weight(1f), tr(R.string.percent, r.sharePct), tr(R.string.of_screen_time))
+            Tile(Modifier.weight(1f), r.attempts.toString(), tr(R.string.blocked_attempts), if (r.attempts > 0) C.Amber else C.Text)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val s = r.avgSessionMs / 1000
-            Tile(Modifier.weight(1f), if (s >= 60) "${s / 60} dk ${s % 60} sn" else "$s sn", "ortalama oturum")
+            Tile(Modifier.weight(1f), if (s >= 60) tr(R.string.min_s, s / 60, s % 60) else tr(R.string.s_2, s), tr(R.string.average_session))
             Tile(Modifier.weight(1f), Stats.duration(r.longestMs).ifEmpty { "–" },
-                "en uzun oturum" + (r.longestDate?.let { if (r.period == Period.DAY) "" else ", ${it.dayOfMonth}.${it.monthValue}" } ?: ""))
-            Tile(Modifier.weight(1f), r.avgFirstOpenMin?.let { Stats.clock(it) } ?: "–", "ilk açılış (ort.)")
+                tr(R.string.longest_session) + (r.longestDate?.let { if (r.period == Period.DAY) "" else ", ${it.dayOfMonth}.${it.monthValue}" } ?: ""))
+            Tile(Modifier.weight(1f), r.avgFirstOpenMin?.let { Stats.clock(it) } ?: "–", tr(R.string.first_open_avg))
         }
 
-        SectionTitle("Saatlere göre")
+        SectionTitle(tr(R.string.by_hour))
         OdakCard {
             if (!r.hasHourly) {
-                Text("Saatlik dağılım bu dönem için henüz yok. Yeni günler kaydedildikçe dolacak.", fontSize = 13.sp, color = C.Muted)
+                Text(tr(R.string.no_hourly_breakdown_for_this_period), fontSize = 13.sp, color = C.Muted)
             } else {
-                Text("En yoğun %02d:00 – %02d:00 · ".format(r.peakHour, (r.peakHour + 1) % 24) +
-                    (if (r.period == Period.DAY) "" else "ortalama ") + Stats.duration(r.hourly[r.peakHour]),
+                Text(tr(R.string.busiest, Stats.hour(r.peakHour), Stats.hour(r.peakHour + 1)) +
+                    (if (r.period == Period.DAY) "" else tr(R.string.avg)) + Stats.duration(r.hourly[r.peakHour]),
                     fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 val max = r.hourly.max().coerceAtLeast(1)
                 Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
@@ -156,7 +158,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(C.Surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
                                 Text(p.label, fontSize = 11.sp, color = C.Muted)
                                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(Stats.duration(p.ms).ifEmpty { "0 dk" }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(Stats.duration(p.ms).ifEmpty { tr(R.string.n_0_min) }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                     ChangeText(p.change)
                                 }
                             }
@@ -166,7 +168,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
             }
         }
 
-        SectionTitle("Haftanın günleri") { Text("son 4 hafta", fontSize = 12.sp, color = C.Muted) }
+        SectionTitle(tr(R.string.days_of_the_week)) { Text(tr(R.string.last_4_weeks), fontSize = 12.sp, color = C.Muted) }
         OdakCard(padding = 16.dp) {
             val max = r.weekdays.max().coerceAtLeast(1)
             val top = r.weekdays.indices.maxByOrNull { r.weekdays[it] }
@@ -183,7 +185,7 @@ fun AppDetailScreen(pkg: String, state: OdakState, initialPeriod: Period, onBack
         }
 
         if (r.insights.isNotEmpty()) {
-            SectionTitle("Analizler")
+            SectionTitle(tr(R.string.insights))
             r.insights.forEach { ins ->
                 val (fg, bg, glyph) = when (ins.kind) {
                     InsightKind.UP -> Triple(C.Amber, C.AmberDark, "↑")
@@ -220,7 +222,7 @@ private fun Bars(r: AppReport) {
         r.bars.forEach { b ->
             Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 if (!dense) {
-                    Text(if (b.ms > 0) shortDuration(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
+                    Text(if (b.ms > 0) Stats.shortDuration(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
                     Spacer(Modifier.height(4.dp))
                 }
                 Box(Modifier.fillMaxWidth().height((112 * b.ms.toFloat() / max).coerceAtLeast(2f).dp)
@@ -233,11 +235,6 @@ private fun Bars(r: AppReport) {
         r.bars.forEach { Text(it.label, fontSize = if (dense) 9.sp else 11.sp, color = C.Muted, modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center, maxLines = 1, softWrap = false) }
     }
-}
-
-private fun shortDuration(ms: Long): String {
-    val m = ms / 60_000
-    return if (m >= 60) "%.1f".format(m / 60.0).replace('.', ',') + "s" else "${m}d"
 }
 
 @Composable

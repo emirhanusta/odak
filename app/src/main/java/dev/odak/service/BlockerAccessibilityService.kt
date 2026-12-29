@@ -1,5 +1,6 @@
 package dev.odak.service
 
+import dev.odak.tr
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.Handler
@@ -75,7 +76,7 @@ class BlockerAccessibilityService : AccessibilityService() {
                 startForeground(Notices.GUARD_ID, Notices.guard(this))
             }
         } catch (e: Exception) {
-            android.util.Log.w("Odak", "ön plan servisi başlatılamadı", e)
+            android.util.Log.w("Odak", "could not start the foreground service", e)
         }
         handler.postDelayed(tick, TICK_MS)
     }
@@ -170,7 +171,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (now - lastShortsNoticeAt > 4000) {
             lastShortsNoticeAt = now
             app.store.recordAttempt("shorts:${sf.key}", now)
-            Toast.makeText(this, "${sf.title} engelli", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr(R.string.is_blocked, sf.title), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -204,7 +205,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (now - lastShortsNoticeAt > 4000) {
             lastShortsNoticeAt = now
             app.store.recordAttempt("shorts:${sf.key}", now)
-            Toast.makeText(this, "Kaydırma kapalı: yalnızca açtığın video", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, tr(R.string.scrolling_is_off_only_the_video), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -265,7 +266,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             if (now - lastShortsNoticeAt > 4000) {
                 lastShortsNoticeAt = now
                 app.store.recordAttempt("shorts:${sf.key}", now)
-                Toast.makeText(this, "${sf.title} engelli", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr(R.string.is_blocked, sf.title), Toast.LENGTH_SHORT).show()
             }
             return true
         }
@@ -326,7 +327,7 @@ class BlockerAccessibilityService : AccessibilityService() {
             .putExtra(BlockActivity.EXTRA_PKG, pkg)
             .putExtra(BlockActivity.EXTRA_KEY, key)
             .putExtra(BlockActivity.EXTRA_SITE, site)
-            .putExtra(BlockActivity.EXTRA_TITLE, reason?.title ?: "Site engeli")
+            .putExtra(BlockActivity.EXTRA_TITLE, reason?.title ?: tr(R.string.blocked_site))
             .putExtra(BlockActivity.EXTRA_UNTIL, reason?.until ?: Rules.blockEndsAt(s, now) ?: 0L)
             .putExtra(BlockActivity.EXTRA_KIND, reason?.kind?.name)
         try {
@@ -356,7 +357,7 @@ class BlockerAccessibilityService : AccessibilityService() {
         lastGuardAt = System.currentTimeMillis()
         performGlobalAction(GLOBAL_ACTION_BACK)
         handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 150)
-        Toast.makeText(this, "Sıkı mod açık: bu ekran kilitli", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr(R.string.strict_mode_is_on_this_screen), Toast.LENGTH_SHORT).show()
     }
 
     private fun AccessibilityNodeInfo.hasExactText(t: String): Boolean =

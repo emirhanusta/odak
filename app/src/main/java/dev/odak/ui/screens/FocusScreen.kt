@@ -1,5 +1,9 @@
 package dev.odak.ui.screens
 
+import dev.odak.core.Stats
+import dev.odak.R
+import dev.odak.tr
+import dev.odak.trn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,7 +69,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(44.dp).clip(CircleShape).background(C.Surface)) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri", tint = C.Text)
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr(R.string.back), tint = C.Text)
             }
             Spacer(Modifier.weight(1f))
             if (state.strict.enabled) {
@@ -76,7 +80,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(Icons.Outlined.Lock, null, tint = C.Mint, modifier = Modifier.size(14.dp))
-                    Text("SIKI MOD AÇIK", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = C.Mint)
+                    Text(tr(R.string.strict_mode_on), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = C.Mint)
                 }
             }
         }
@@ -85,12 +89,12 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
             // Oturum bitti
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (last?.completed == true) "Oturum tamamlandı" else "Oturum bitti", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(if (last?.completed == true) tr(R.string.session_complete) else tr(R.string.session_ended), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 last?.let {
-                    Text("${(it.endedAt - it.startAt) / 60_000} dakika odaklandın.", color = C.Muted, fontSize = 15.sp)
+                    Text(trn(R.plurals.you_focused_for_minutes, (it.endedAt - it.startAt) / 60_000), color = C.Muted, fontSize = 15.sp)
                 }
             }
-            PrimaryButton("Ana ekrana dön", onClick = onBack)
+            PrimaryButton(tr(R.string.go_to_home_screen), onClick = onBack)
             return@Column
         }
 
@@ -100,7 +104,7 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
         val endClock = Instant.ofEpochMilli(f.endAt).atZone(ZoneId.systemDefault()).toLocalTime()
 
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Odak oturumu", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr(R.string.focus_session), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -114,8 +118,8 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
                         style = Stroke(stroke, cap = StrokeCap.Round))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("%02d:%02d".format(left / 60_000, (left / 1000) % 60), fontSize = 56.sp, fontWeight = FontWeight.Bold)
-                    Text("${total / 60_000} dk'dan kaldı · %02d:%02d'de biter".format(endClock.hour, endClock.minute),
+                    Text(Stats.countdown(left), fontSize = 56.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.left_of_min_ends_at, total / 60_000, Stats.clock(endClock.hour * 60 + endClock.minute)),
                         fontSize = 13.sp, color = C.Muted)
                 }
             }
@@ -123,15 +127,15 @@ fun FocusScreen(state: OdakState, onBack: () -> Unit, onStrict: () -> Unit) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val attemptsToday = state.attempts[dev.odak.data.Store.dayKey(now)]?.values?.sum() ?: 0
-            Stat(Modifier.weight(1f), "${state.blockedApps.size}", "uygulama")
-            Stat(Modifier.weight(1f), "${state.blockedSites.size + state.keywords.size}", "site/kelime")
-            Stat(Modifier.weight(1f), "$attemptsToday", "bugünkü deneme", amber = true)
+            Stat(Modifier.weight(1f), "${state.blockedApps.size}", tr(R.string.apps_2))
+            Stat(Modifier.weight(1f), "${state.blockedSites.size + state.keywords.size}", tr(R.string.sites_words))
+            Stat(Modifier.weight(1f), "$attemptsToday", tr(R.string.attempts_today), amber = true)
         }
 
         SecondaryButton(
-            if (locked) "Oturumu bitir · ${left / 60_000 + 1} dk sonra açılır" else "Oturumu bitir",
+            if (locked) tr(R.string.end_session_unlocks_in_min, left / 60_000 + 1) else tr(R.string.end_session),
             enabled = !locked,
-            onClick = { if (!app.actions.endFocus()) context.lockedToast("oturumu bitirmek") },
+            onClick = { if (!app.actions.endFocus()) context.lockedToast(tr(R.string.ending_the_session)) },
         )
     }
 }

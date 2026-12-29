@@ -1,5 +1,7 @@
 package dev.odak.ui
 
+import dev.odak.R
+import dev.odak.tr
 import android.app.Activity
 import android.net.VpnService
 import android.os.Bundle
@@ -64,11 +66,13 @@ import dev.odak.ui.screens.TodayScreen
 import dev.odak.ui.theme.C
 import dev.odak.ui.theme.OdakTheme
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    TODAY("Bugün", Icons.Outlined.Home),
-    BLOCKS("Engeller", Icons.Outlined.Shield),
-    STATS("Özet", Icons.Outlined.BarChart),
-    SETTINGS("Ayarlar", Icons.Outlined.Settings),
+enum class Tab(private val text: () -> String, val icon: ImageVector) {
+    TODAY({ tr(R.string.today) }, Icons.Outlined.Home),
+    BLOCKS({ tr(R.string.blocks) }, Icons.Outlined.Shield),
+    STATS({ tr(R.string.summary) }, Icons.Outlined.BarChart),
+    SETTINGS({ tr(R.string.settings) }, Icons.Outlined.Settings);
+
+    val label get() = text()
 }
 
 enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN }

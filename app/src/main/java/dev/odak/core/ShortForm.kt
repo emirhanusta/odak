@@ -1,5 +1,8 @@
 package dev.odak.core
 
+import dev.odak.R
+import dev.odak.tr
+
 /**
  * Uygulamaların içindeki bağımlılık yapan bölümler (kısa videolar, öneri akışları).
  *
@@ -10,38 +13,41 @@ package dev.odak.core
  */
 enum class ShortForm(
     val key: String,
-    val title: String,
+    private val titleText: () -> String,
     val app: String,
     val packages: List<String>,
     val viewIds: List<String> = emptyList(),
     val tabTexts: List<Pair<String, String>> = emptyList(),
     /** Tam ekran video sayfalayıcısının etiketi: ilk video izlenir, başka videoya kaydırılınca geri çıkılır. */
     val pagerTag: String? = null,
-    val hint: String = "$app açık kalır",
+    private val hintText: (String) -> String = { tr(R.string.itself_stays_open, it) },
 ) {
     YOUTUBE_SHORTS(
-        "youtube", "YouTube Shorts", "YouTube",
+        "youtube", { "YouTube Shorts" }, "YouTube",
         listOf("com.google.android.youtube", "app.revanced.android.youtube"),
         listOf("reel_recycler", "reel_watch_player", "reel_player_page_container", "reel_watch_fragment_root"),
     ),
     INSTAGRAM_REELS(
-        "instagram", "Instagram Reels", "Instagram",
+        "instagram", { "Instagram Reels" }, "Instagram",
         listOf("com.instagram.android"),
         listOf("clips_viewer_view_pager", "clips_viewer_container", "clips_video_container"),
     ),
     X_FOR_YOU(
-        "x_for_you", "X · Sana özel", "X",
+        "x_for_you", { tr(R.string.x_for_you) }, "X",
         listOf("com.twitter.android"),
         tabTexts = listOf("Sana özel" to "Takip edilenler", "For you" to "Following"),
-        hint = "Takip edilenler akışına geçirilir",
+        hintText = { tr(R.string.switches_you_to_the_following_feed) },
     ),
     X_VIDEO_SCROLL(
-        "x_video_scroll", "X · Video kaydırma", "X",
+        "x_video_scroll", { tr(R.string.x_video_scrolling) }, "X",
         listOf("com.twitter.android"),
         pagerTag = "ImmersiveVideo",
-        hint = "Açtığın video oynar, kaydırınca çıkarılırsın",
+        hintText = { tr(R.string.the_video_you_open_plays_scrolling) },
     ),
     ;
+
+    val title: String get() = titleText()
+    val hint: String get() = hintText(app)
 
     companion object {
         private val byPackage = entries.flatMap { sf -> sf.packages.map { it to sf } }.groupBy({ it.first }, { it.second })

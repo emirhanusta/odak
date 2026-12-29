@@ -1,5 +1,7 @@
 package dev.odak.ui.screens
 
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,10 +73,10 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: B
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Engeller", style = MaterialTheme.typography.headlineMedium)
-        Segmented(listOf("Her zaman", "Odak sırasında"), if (focusOnly) 1 else 0) { focusOnly = it == 1 }
+        Text(tr(R.string.blocks), style = MaterialTheme.typography.headlineMedium)
+        Segmented(listOf(tr(R.string.always), tr(R.string.during_focus_2)), if (focusOnly) 1 else 0) { focusOnly = it == 1 }
         if (focusOnly) FocusHeader(state, now, onSchedules)
-        else Text("Bu listedekiler günün her saati kapalı.", fontSize = 13.sp, color = C.Muted)
+        else Text(tr(R.string.everything_on_this_list_is_blocked), fontSize = 13.sp, color = C.Muted)
         AppsSection(state, now, focusOnly) { onApps(focusOnly) }
         SitesSection(state, focusOnly, requestVpn)
         FeedsSection(state, focusOnly)
@@ -87,15 +89,15 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: B
 private fun FocusHeader(state: OdakState, now: Long, onSchedules: () -> Unit) {
     val until = Rules.blockEndsAt(state, now)
     Text(
-        if (until != null) "Bu listedekiler şu an kapalı, ${dayAndClock(until)} saatine kadar."
-        else "Bu listedekiler şu an açık. Odak oturumu başlatınca kapanır.",
+        if (until != null) tr(R.string.this_list_is_blocked_right_now, dayAndClock(until))
+        else tr(R.string.this_list_is_open_right_now),
         fontSize = 13.sp, color = if (until != null) C.Mint else C.Muted, lineHeight = 18.sp,
     )
     val on = state.schedules.filter { it.enabled }
     ListCard {
         ListRow(
-            "Programlar",
-            if (on.isEmpty()) "İstersen belirli saatlerde kendiliğinden kapansın" else "Bu saatlerde de kapanır: " + on.joinToString(", ") { it.name },
+            tr(R.string.schedules),
+            if (on.isEmpty()) tr(R.string.block_this_list_automatically_at_set) else tr(R.string.also_blocked_during) + on.joinToString(", ") { it.name },
             onClick = onSchedules,
         )
     }
@@ -103,10 +105,10 @@ private fun FocusHeader(state: OdakState, now: Long, onSchedules: () -> Unit) {
 
 /** Engellenen bir uygulamanın gerçek durumu: engel şu an çalışmıyorsa "engelli" demez. */
 internal fun blockedLabel(state: OdakState, pkg: String, now: Long): String {
-    if (state.appAlwaysBlocked(pkg)) return "Her zaman engelli"
+    if (state.appAlwaysBlocked(pkg)) return tr(R.string.always_blocked)
     val until = Rules.blockEndsAt(state, now)
-        ?: return if (state.schedules.any { it.enabled }) "Şu an açık, odakta ve programlarda kapanır" else "Şu an açık, odakta kapanır"
-    return "Şu an engelli, ${dayAndClock(until)} saatine kadar"
+        ?: return if (state.schedules.any { it.enabled }) tr(R.string.open_now_blocked_during_focus_and) else tr(R.string.open_now_blocked_during_focus)
+    return tr(R.string.blocked_now_until, dayAndClock(until))
 }
 
 @Composable
@@ -117,7 +119,7 @@ private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, onApps:
     val pkgs = remember(state.blockedApps, state.focusApps, focusOnly) { sorted(state.blockedApps.filter { (it in state.focusApps) == focusOnly }) }
     val limited = remember(state.blockedApps, state.limits) { sorted(state.limits.keys - state.blockedApps) }
     val closed = !focusOnly || Rules.blockingActive(state, now)
-    SectionTitle("Uygulamalar")
+    SectionTitle(tr(R.string.apps))
     ListCard {
         pkgs.forEach { pkg ->
             ListRow(
@@ -129,11 +131,11 @@ private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, onApps:
             )
             RowDivider()
         }
-        AddRow(if (pkgs.isEmpty()) "Engellenecek uygulama seç" else "Uygulama ekle", onApps)
+        AddRow(if (pkgs.isEmpty()) tr(R.string.choose_apps_to_block) else tr(R.string.add_an_app), onApps)
     }
     // Limit iki listeden de bağımsızdır: uygulama limit dolana kadar açılır.
     if (limited.isNotEmpty()) {
-        SectionTitle("Yalnızca limiti olanlar")
+        SectionTitle(tr(R.string.with_a_limit_only))
         ListCard {
             limited.forEachIndexed { i, pkg ->
                 if (i > 0) RowDivider()
@@ -155,38 +157,38 @@ private fun SitesSection(state: OdakState, focusOnly: Boolean, requestVpn: () ->
 
     // Alan adı gibi görünen site, geri kalan her şey kelime olarak eklenir.
     fun add() {
-        if (draft.trim().length < 2) { context.toast("Bir site ya da kelime yaz"); return }
+        if (draft.trim().length < 2) { context.toast(tr(R.string.enter_a_site_or_a_word)); return }
         val name = app.actions.addName(draft, focusOnly)
-        if (name == null) { context.lockedToast("engeli gevşetmek"); return }
-        context.toast(if (name in app.store.current.blockedSites) "Site engellendi" else "Kelime engellendi")
+        if (name == null) { context.lockedToast(tr(R.string.loosening_a_block)); return }
+        context.toast(if (name in app.store.current.blockedSites) tr(R.string.site_blocked) else tr(R.string.word_blocked))
         draft = ""
     }
 
-    SectionTitle("Siteler ve kelimeler")
+    SectionTitle(tr(R.string.sites_and_words))
     OdakCard(padding = 16.dp, radius = 18.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 draft, { draft = it }, singleLine = true, modifier = Modifier.weight(1f),
-                placeholder = { Text("site.com ya da kelime", color = C.Muted, maxLines = 1) },
+                placeholder = { Text(tr(R.string.site_com_or_a_word), color = C.Muted, maxLines = 1) },
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Mint, unfocusedBorderColor = C.Border),
             )
-            PrimaryButton("Ekle", modifier = Modifier.size(width = 84.dp, height = 56.dp), onClick = ::add)
+            PrimaryButton(tr(R.string.add), modifier = Modifier.size(width = 84.dp, height = 56.dp), onClick = ::add)
         }
         val all = (state.blockedSites + state.keywords).filter { (it in state.focusSites) == focusOnly }
         if (all.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 all.forEach { name -> NameChip(name, state.hideSiteNames) { removing = name } }
             }
-            Text("Görmek ya da kaldırmak için dokun.", fontSize = 12.sp, color = C.Muted)
+            Text(tr(R.string.tap_one_to_see_or_remove), fontSize = 12.sp, color = C.Muted)
         }
         if (all.isNotEmpty() && !state.siteFilterEnabled) {
             Row(Modifier.fillMaxWidth().clickable(onClick = requestVpn), verticalAlignment = Alignment.CenterVertically) {
-                Text("Site filtresi kapalı: engeller bazı tarayıcılarda çalışmayabilir.", fontSize = 12.sp, color = C.Amber,
+                Text(tr(R.string.the_site_filter_is_off_blocks), fontSize = 12.sp, color = C.Amber,
                     lineHeight = 16.sp, modifier = Modifier.weight(1f))
-                Text("Aç", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Mint, modifier = Modifier.padding(12.dp))
+                Text(tr(R.string.turn_on), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = C.Mint, modifier = Modifier.padding(12.dp))
             }
         }
     }
@@ -196,14 +198,14 @@ private fun SitesSection(state: OdakState, focusOnly: Boolean, requestVpn: () ->
             onDismissRequest = { removing = null },
             containerColor = C.Surface,
             title = { Text(name) },
-            text = { Text((if (name in state.blockedSites) "Bu site " else "Adresinde bu kelime geçen sayfalar ") +
-                (if (focusOnly) "odak sırasında kapalı." else "her zaman kapalı."), color = C.Muted) },
-            confirmButton = { TextButton(onClick = { removing = null }) { Text("Engelli kalsın", color = C.Mint) } },
+            text = { Text((if (name in state.blockedSites) tr(R.string.this_site_is) else tr(R.string.pages_with_this_word_in_the)) +
+                (if (focusOnly) tr(R.string.blocked_during_focus) else tr(R.string.always_blocked_2)), color = C.Muted) },
+            confirmButton = { TextButton(onClick = { removing = null }) { Text(tr(R.string.keep_it_blocked), color = C.Mint) } },
             dismissButton = {
                 TextButton(onClick = {
-                    if (!app.actions.removeName(name)) context.lockedToast("engeli kaldırmak")
+                    if (!app.actions.removeName(name)) context.lockedToast(tr(R.string.removing_a_block))
                     removing = null
-                }) { Text("Engeli kaldır", color = C.Amber) }
+                }) { Text(tr(R.string.remove_block), color = C.Amber) }
             },
         )
     }
@@ -229,7 +231,7 @@ private fun FeedsSection(state: OdakState, focusOnly: Boolean) {
         ShortForm.entries.filter { sf -> sf.key in state.shortsBlocked || sf.packages.any { app.catalog.isInstalled(it) } }
     }
     if (feeds.isEmpty()) return
-    SectionTitle("Kısa videolar ve akışlar")
+    SectionTitle(tr(R.string.short_videos_and_feeds))
     ListCard {
         feeds.forEachIndexed { i, sf ->
             if (i > 0) RowDivider()
@@ -238,13 +240,13 @@ private fun FeedsSection(state: OdakState, focusOnly: Boolean) {
             SwitchRow(
                 sf.title, if (blocked && !here) otherList(focusOnly) else sf.hint, here,
                 leading = { AppIcon(sf.packages.firstOrNull { app.catalog.isInstalled(it) } ?: sf.packages.first()) },
-            ) { on -> if (!app.actions.setShortBlocked(sf.key, on, focusOnly)) context.lockedToast("engeli kaldırmak") }
+            ) { on -> if (!app.actions.setShortBlocked(sf.key, on, focusOnly)) context.lockedToast(tr(R.string.removing_a_block)) }
         }
     }
 }
 
 /** Öteki listede olan bir öğenin açıklaması. */
-internal fun otherList(focusOnly: Boolean) = if (focusOnly) "Zaten her zaman engelli" else "Şimdi yalnızca odak sırasında"
+internal fun otherList(focusOnly: Boolean) = if (focusOnly) tr(R.string.already_always_blocked) else tr(R.string.now_only_during_focus)
 
 @Composable
 internal fun AddRow(text: String, onClick: () -> Unit) {

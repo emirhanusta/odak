@@ -1,5 +1,7 @@
 package dev.odak.ui.screens
 
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,21 +68,21 @@ fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SubHeader("Programlar", onBack) {
+        SubHeader(tr(R.string.schedules), onBack) {
             IconButton(
                 onClick = { editing = Schedule(name = "", startMin = 9 * 60, endMin = 18 * 60, days = 0b0011111) },
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(C.Mint),
-            ) { Icon(Icons.Outlined.Add, contentDescription = "Yeni program", tint = C.Bg) }
+            ) { Icon(Icons.Outlined.Add, contentDescription = tr(R.string.new_schedule), tint = C.Bg) }
         }
-        Text("“Odak sırasında” listesindekiler bu saatlerde de kapanır.", fontSize = 13.sp, color = C.Muted)
+        Text(tr(R.string.the_during_focus_list_is_also), fontSize = 13.sp, color = C.Muted)
 
         if (state.schedules.isEmpty()) {
             OdakCard {
-                Text("Henüz program yok", fontWeight = FontWeight.SemiBold)
-                Text("Örnek: hafta içi 09:00–18:00 \"İş saatleri\" ya da her gün 23:00–07:00 \"Uyku\".", fontSize = 13.sp, color = C.Muted)
-                SecondaryButton("Hazır programları ekle", onClick = {
-                    app.actions.saveSchedule(Schedule(name = "İş saatleri", startMin = 9 * 60, endMin = 18 * 60, days = 0b0011111))
-                    app.actions.saveSchedule(Schedule(name = "Uyku", startMin = 23 * 60, endMin = 7 * 60, days = 0b1111111))
+                Text(tr(R.string.no_schedules_yet), fontWeight = FontWeight.SemiBold)
+                Text(tr(R.string.for_example_work_hours_on_weekdays), fontSize = 13.sp, color = C.Muted)
+                SecondaryButton(tr(R.string.add_these_two), onClick = {
+                    app.actions.saveSchedule(Schedule(name = tr(R.string.work_hours), startMin = 9 * 60, endMin = 18 * 60, days = 0b0011111))
+                    app.actions.saveSchedule(Schedule(name = tr(R.string.sleep), startMin = 23 * 60, endMin = 7 * 60, days = 0b1111111))
                 })
             }
         }
@@ -92,12 +94,12 @@ fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(sc.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            if (active) dev.odak.ui.Badge("AKTİF")
+                            if (active) dev.odak.ui.Badge(tr(R.string.active))
                         }
                         Text("${Stats.clock(sc.startMin)} – ${Stats.clock(sc.endMin)}",
                             fontSize = 13.sp, color = C.Muted)
                     }
-                    OdakSwitch(sc.enabled, { on -> if (!app.actions.setScheduleEnabled(sc.id, on)) context.lockedToast("programı kapatmak") })
+                    OdakSwitch(sc.enabled, { on -> if (!app.actions.setScheduleEnabled(sc.id, on)) context.lockedToast(tr(R.string.turning_off_a_schedule)) })
                 }
                 DaysRow(sc.days, sc.enabled)
             }
@@ -141,31 +143,31 @@ private fun ScheduleEditor(initial: Schedule, isNew: Boolean, onDismiss: () -> U
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = C.Surface,
-        title = { Text(if (isNew) "Yeni program" else "Programı düzenle") },
+        title = { Text(if (isNew) tr(R.string.new_schedule) else tr(R.string.edit_schedule)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Ad") }, placeholder = { Text("ör. İş saatleri") },
+                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(tr(R.string.name)) }, placeholder = { Text(tr(R.string.e_g_work_hours)) },
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Mint, unfocusedBorderColor = C.Border, focusedLabelColor = C.Mint))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TimeBox("Başlangıç", start, Modifier.weight(1f)) { picking = true }
-                    TimeBox("Bitiş", end, Modifier.weight(1f)) { picking = false }
+                    TimeBox(tr(R.string.start), start, Modifier.weight(1f)) { picking = true }
+                    TimeBox(tr(R.string.end), end, Modifier.weight(1f)) { picking = false }
                 }
-                if (end <= start) Text("Bitiş başlangıçtan önce: program gece yarısını geçer.", fontSize = 12.sp, color = C.Muted)
+                if (end <= start) Text(tr(R.string.the_end_is_before_the_start), fontSize = 12.sp, color = C.Muted)
                 DaysRow(days, true) { i -> days = days xor (1 shl i) }
             }
         },
         confirmButton = {
             TextButton(enabled = name.isNotBlank() && days != 0 && start != end, onClick = {
                 val ok = app.actions.saveSchedule(initial.copy(name = name.trim(), startMin = start, endMin = end, days = days))
-                if (ok) onDismiss() else context.lockedToast("programı değiştirmek")
-            }) { Text("Kaydet", color = C.Mint) }
+                if (ok) onDismiss() else context.lockedToast(tr(R.string.changing_a_schedule))
+            }) { Text(tr(R.string.save), color = C.Mint) }
         },
         dismissButton = {
             if (!isNew) TextButton(onClick = {
-                if (app.actions.deleteSchedule(initial.id)) onDismiss() else context.lockedToast("programı silmek")
-            }) { Text("Sil", color = C.Amber) }
-            else TextButton(onClick = onDismiss) { Text("Vazgeç", color = C.Muted) }
+                if (app.actions.deleteSchedule(initial.id)) onDismiss() else context.lockedToast(tr(R.string.deleting_a_schedule))
+            }) { Text(tr(R.string.delete), color = C.Amber) }
+            else TextButton(onClick = onDismiss) { Text(tr(R.string.cancel), color = C.Muted) }
         },
     )
 
@@ -185,7 +187,7 @@ private fun ScheduleEditor(initial: Schedule, isNew: Boolean, onDismiss: () -> U
                     val m = tp.hour * 60 + tp.minute
                     if (isStart) start = m else end = m
                     picking = null
-                }) { Text("Tamam", color = C.Mint) }
+                }) { Text(tr(R.string.ok), color = C.Mint) }
             },
         )
     }

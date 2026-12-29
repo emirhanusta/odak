@@ -1,5 +1,7 @@
 package dev.odak.service
 
+import dev.odak.R
+import dev.odak.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -50,7 +52,7 @@ class DnsVpnService : VpnService() {
 
     private fun establish() {
         val pfd = Builder()
-            .setSession("Odak site filtresi")
+            .setSession(tr(R.string.odak_site_filter))
             .addAddress(VPN_ADDRESS, 32)
             .addDnsServer(DNS_ADDRESS)
             .addRoute(DNS_ADDRESS, 32)
@@ -58,7 +60,7 @@ class DnsVpnService : VpnService() {
             .setBlocking(true)
             .establish()
         if (pfd == null) {
-            Log.w(TAG, "VPN kurulamadı (izin yok)")
+            Log.w(TAG, "could not establish the VPN (no permission)")
             stopSelf()
             return
         }
@@ -99,7 +101,7 @@ class DnsVpnService : VpnService() {
         reply ?: return
         val ip = DnsPacket.buildUdpReply(q, reply)
         synchronized(output) {
-            try { output.write(ip) } catch (e: Exception) { Log.w(TAG, "yazılamadı", e) }
+            try { output.write(ip) } catch (e: Exception) { Log.w(TAG, "write failed", e) }
         }
     }
 
@@ -145,12 +147,12 @@ class DnsVpnService : VpnService() {
 
     private fun notification(): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Site filtresi", NotificationManager.IMPORTANCE_MIN))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.site_filter), NotificationManager.IMPORTANCE_MIN))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle("Odak site filtresi açık")
-            .setContentText("Engelli siteler odak ve program saatlerinde açılmaz")
+            .setContentTitle(tr(R.string.odak_site_filter_is_on))
+            .setContentText(tr(R.string.sites_on_your_block_lists_will))
             .setContentIntent(open)
             .setOngoing(true)
             .build()
@@ -180,7 +182,7 @@ class DnsVpnService : VpnService() {
         fun ensureRunning(context: Context) {
             val s = OdakApp.instance.store.current
             if (s.siteFilterEnabled && !running && prepare(context) == null) {
-                try { start(context) } catch (e: Exception) { Log.w(TAG, "başlatılamadı", e) }
+                try { start(context) } catch (e: Exception) { Log.w(TAG, "could not start", e) }
             }
         }
     }

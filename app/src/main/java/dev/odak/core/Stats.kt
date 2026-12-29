@@ -1,5 +1,8 @@
 package dev.odak.core
 
+import dev.odak.appLocale
+import dev.odak.R
+import dev.odak.tr
 import dev.odak.data.DaySummary
 import dev.odak.data.OdakState
 import java.time.Instant
@@ -8,7 +11,11 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-enum class Period(val label: String) { DAY("Gün"), WEEK("Hafta"), MONTH("Ay") }
+enum class Period(private val text: () -> String) {
+    DAY({ tr(R.string.day) }), WEEK({ tr(R.string.week) }), MONTH({ tr(R.string.month) });
+
+    val label get() = text()
+}
 
 data class Bar(val label: String, val ms: Long)
 data class Part(val label: String, val ms: Long, val change: Int?)
@@ -45,8 +52,8 @@ data class StatsReport(
 )
 
 object Stats {
-    val DAY_SHORT = listOf("Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz")
-    val DAY_LONG = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+    val DAY_SHORT get() = listOf(tr(R.string.mo), tr(R.string.tu), tr(R.string.we), tr(R.string.th), tr(R.string.fr), tr(R.string.sa), tr(R.string.su))
+    val DAY_LONG get() = listOf(tr(R.string.monday), tr(R.string.tuesday), tr(R.string.wednesday), tr(R.string.thursday), tr(R.string.friday), tr(R.string.saturday), tr(R.string.sunday))
 
     fun build(
         period: Period,
@@ -94,7 +101,7 @@ object Stats {
             Period.MONTH -> {
                 val weeks = (today.lengthOfMonth() + 6) / 7
                 (0 until weeks).map { w ->
-                    Bar("${w + 1}. hf", cur.filter { (it.date.dayOfMonth - 1) / 7 == w }.sumOf { it.total })
+                    Bar(tr(R.string.w, w + 1), cur.filter { (it.date.dayOfMonth - 1) / 7 == w }.sumOf { it.total })
                 }
             }
         }
@@ -102,7 +109,7 @@ object Stats {
         val hourly = List(24) { h -> cur.sumOf { it.hourly[h] } / n }
         val prevHourly = List(24) { h -> prev.sumOf { it.hourly[h] } / pn }
         val peakHour = hourly.indices.maxByOrNull { hourly[it] } ?: 0
-        val partDefs = listOf("Gece 00–06" to 0..5, "Sabah 06–12" to 6..11, "Öğle 12–18" to 12..17, "Akşam 18–24" to 18..23)
+        val partDefs = listOf(tr(R.string.night_00_06) to 0..5, tr(R.string.morning_06_12) to 6..11, tr(R.string.afternoon_12_18) to 12..17, tr(R.string.evening_18_24) to 18..23)
         val parts = partDefs.map { (label, r) ->
             val c = r.sumOf { hourly[it] }
             val p = r.sumOf { prevHourly[it] }
@@ -167,13 +174,13 @@ object Stats {
         return StatsReport(
             period = period,
             totalLabel = when (period) {
-                Period.DAY -> "Bugün, 2 saatlik dilimler"
-                Period.WEEK -> "Son 7 gün, günlük ortalama"
-                Period.MONTH -> "Bu ay toplam, haftalara göre"
+                Period.DAY -> tr(R.string.today_in_2_hour_slots)
+                Period.WEEK -> tr(R.string.last_7_days_daily_average)
+                Period.MONTH -> tr(R.string.this_month_in_total_by_week)
             },
             totalMs = totalMs,
             totalChange = totalChange,
-            changeLabel = when (period) { Period.DAY -> "dünün aynı saatine göre"; Period.WEEK -> "önceki 7 güne göre"; Period.MONTH -> "geçen ayın günlük ortalamasına göre" },
+            changeLabel = when (period) { Period.DAY -> tr(R.string.vs_the_same_time_yesterday); Period.WEEK -> tr(R.string.vs_the_previous_7_days); Period.MONTH -> tr(R.string.vs_last_months_daily_average) },
             bars = bars,
             unlocksPerDay = cur.sumOf { it.unlocks }.toDouble() / n,
             attempts = attempts,
@@ -217,15 +224,15 @@ object Stats {
         n: Int, pn: Int, catalog: AppCatalog, focus: List<dev.odak.data.FocusRecord>, totalChange: Int?,
     ): List<Insight> {
         val out = mutableListOf<Insight>()
-        val prevName = when (period) { Period.DAY -> "düne"; Period.WEEK -> "önceki haftaya"; Period.MONTH -> "geçen aya" }
-        if (cur.all { it.total == 0L }) return listOf(Insight(InsightKind.INFO, "Henüz yeterli veri yok",
-            "Odak kullanım verisini topladıkça burada alışkanlıklarına dair analizler göreceksin."))
+        val prevName = when (period) { Period.DAY -> tr(R.string.yesterday); Period.WEEK -> tr(R.string.the_previous_week); Period.MONTH -> tr(R.string.last_month) }
+        if (cur.all { it.total == 0L }) return listOf(Insight(InsightKind.INFO, tr(R.string.not_enough_data_yet),
+            tr(R.string.as_odak_collects_usage_data_you)))
 
         // Genel değişim
         if (totalChange != null && kotlin.math.abs(totalChange) >= 10) {
-            out += if (totalChange < 0) Insight(InsightKind.DOWN, "Ekran süren %${-totalChange} azaldı",
-                "Günlük ortalaman ${prevName} göre düştü. Böyle devam!")
-            else Insight(InsightKind.UP, "Ekran süren %$totalChange arttı", "Günlük ortalaman ${prevName} göre yükseldi.")
+            out += if (totalChange < 0) Insight(InsightKind.DOWN, tr(R.string.your_screen_time_is_down, -totalChange),
+                tr(R.string.your_daily_average_fell_compared_with, prevName))
+            else Insight(InsightKind.UP, tr(R.string.your_screen_time_is_up, totalChange), tr(R.string.your_daily_average_rose_compared_with, prevName))
         }
 
         // Gece kullanımı
@@ -234,10 +241,10 @@ object Stats {
         if (hasPrev && prevNight > 0 && kotlin.math.abs(night - prevNight) >= 5 * 60_000) {
             val pct = (((night - prevNight).toDouble() / prevNight) * 100).roundToInt()
             if (kotlin.math.abs(pct) >= 20) out += if (pct > 0)
-                Insight(InsightKind.UP, "Gece kullanımın arttı",
-                    "00:00–06:00 arası kullanım ${prevName} göre %$pct arttı (günde ortalama ${duration(night)}). Uyku kuralını biraz öne almayı düşünebilirsin.")
-            else Insight(InsightKind.DOWN, "Gece kullanımın azaldı",
-                "00:00–06:00 arası kullanım ${prevName} göre %${-pct} azaldı.")
+                Insight(InsightKind.UP, tr(R.string.your_night_time_use_is_up),
+                    tr(R.string.use_between_00_00_and_06, prevName, pct, duration(night)))
+            else Insight(InsightKind.DOWN, tr(R.string.your_night_time_use_is_down),
+                tr(R.string.use_between_00_00_and_06_2, prevName, -pct))
         }
 
         // En çok artan ve azalan uygulama
@@ -250,21 +257,21 @@ object Stats {
             diffs.filter { it.third > 0 && it.second - it.third >= 10 * 60_000 }
                 .maxByOrNull { it.second - it.third }?.let { (p, c, pv) ->
                     val pct = (((c - pv).toDouble() / pv) * 100).roundToInt()
-                    out += Insight(InsightKind.UP, "${catalog.label(p)} %$pct arttı",
-                        "Günlük ortalama ${duration(pv)} iken ${duration(c)} oldu. Bir günlük limit koymak işe yarayabilir.")
+                    out += Insight(InsightKind.UP, tr(R.string.is_up, catalog.label(p), pct),
+                        tr(R.string.the_daily_average_went_from_to, duration(pv), duration(c)))
                 }
             diffs.filter { it.third > 0 && it.third - it.second >= 10 * 60_000 }
                 .maxByOrNull { it.third - it.second }?.let { (p, c, pv) ->
                     val pct = (((pv - c).toDouble() / pv) * 100).roundToInt()
                     val limited = state.limits.containsKey(p) || p in state.blockedApps
-                    out += Insight(InsightKind.DOWN, "${catalog.label(p)} %$pct azaldı",
-                        "Günlük ortalama ${duration(pv)} iken ${duration(c)} oldu" + if (limited) "; kuralların işe yarıyor." else ".")
+                    out += Insight(InsightKind.DOWN, tr(R.string.is_down, catalog.label(p), pct),
+                        tr(R.string.the_daily_average_went_from_to_2, duration(pv), duration(c)) + if (limited) tr(R.string.your_rules_are_working) else ".")
                 }
         }
 
         // Yoğun saat
-        if (hourly[peakHour] > 0) out += Insight(InsightKind.INFO, "En yoğun saatin %02d:00".format(peakHour),
-            "Bu saatte günde ortalama ${duration(hourly[peakHour])} telefondasın. Odak oturumu için iyi bir aday.")
+        if (hourly[peakHour] > 0) out += Insight(InsightKind.INFO, tr(R.string.your_busiest_hour_is, hour(peakHour)),
+            tr(R.string.you_spend_on_your_phone_at, duration(hourly[peakHour])))
 
         // Sabah
         val mornings = cur.filter { it.firstUseMin >= 0 }
@@ -273,9 +280,9 @@ object Stats {
             if (avgHalf >= 5 * 60_000) {
                 val top = mornings.flatMap { d -> d.starts.filter { it.second in d.firstUseMin..d.firstUseMin + 30 }.map { it.first } }
                     .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(2).map { catalog.label(it.key) }
-                out += Insight(InsightKind.INFO, "Sabahları ilk iş telefon",
-                    "İlk açılıştan sonraki 30 dk'da ortalama ${duration(avgHalf)} ekrandasın" +
-                        (if (top.isNotEmpty()) "; en çok ${top.joinToString(" ve ")}." else "."))
+                out += Insight(InsightKind.INFO, tr(R.string.phone_first_thing_in_the_morning),
+                    tr(R.string.in_the_30_minutes_after_your, duration(avgHalf)) +
+                        (if (top.isNotEmpty()) tr(R.string.mostly, top.joinToString(tr(R.string.and))) else "."))
             }
         }
 
@@ -290,9 +297,9 @@ object Stats {
                 }
                 if (hit != null) { rebounds++; if (firstApp == null) firstApp = hit.first }
             }
-            if (rebounds >= 2) out += Insight(InsightKind.WARN, "Engel biter bitmez geri dönüş",
-                "${cur.size} günün $rebounds gününde bir kural biter bitmez ilk 10 dk içinde engelli bir uygulamayı açtın" +
-                    (firstApp?.let { " (ör. ${catalog.label(it)})" } ?: "") + ".")
+            if (rebounds >= 2) out += Insight(InsightKind.WARN, tr(R.string.back_as_soon_as_the_block),
+                tr(R.string.on_of_days_you_opened_a, cur.size, rebounds) +
+                    (firstApp?.let { tr(R.string.e_g, catalog.label(it)) } ?: "") + ".")
         }
 
         // Odak başarısı
@@ -303,9 +310,9 @@ object Stats {
             val best = focus.groupBy { Instant.ofEpochMilli(it.startAt).atZone(zone).hour }
                 .filter { it.value.size >= 2 }
                 .maxByOrNull { e -> e.value.count { it.completed }.toDouble() / e.value.size }?.key
-            out += Insight(if (pct >= 70) InsightKind.GOOD else InsightKind.WARN, "Odak başarın %$pct",
-                "${focus.size} odak oturumunun $done tanesini tamamladın." +
-                    (best?.let { " En başarılı olduğun saat %02d:00.".format(it) } ?: ""))
+            out += Insight(if (pct >= 70) InsightKind.GOOD else InsightKind.WARN, tr(R.string.your_focus_success_rate_is, pct),
+                tr(R.string.you_completed_of_focus_sessions, focus.size, done) +
+                    (best?.let { tr(R.string.your_most_successful_hour_is, hour(it)) } ?: ""))
         }
 
         // Ekran açma
@@ -314,8 +321,8 @@ object Stats {
         if (hasPrev && pun > 0) {
             val pct = (((un - pun) / pun) * 100).roundToInt()
             if (kotlin.math.abs(pct) >= 20) out += Insight(if (pct > 0) InsightKind.UP else InsightKind.DOWN,
-                "Telefonu açma sayın %${kotlin.math.abs(pct)} " + if (pct > 0) "arttı" else "azaldı",
-                "Günde ortalama ${un.roundToInt()} kez ekran kilidini açıyorsun.")
+                if (pct > 0) tr(R.string.you_unlock_your_phone_more, pct) else tr(R.string.you_unlock_your_phone_less, -pct),
+                tr(R.string.you_unlock_the_screen_times_a, un.roundToInt()))
         }
         return out.take(7)
     }
@@ -323,11 +330,22 @@ object Stats {
     fun duration(ms: Long): String {
         val m = (ms / 60_000).toInt()
         return when {
-            ms in 1 until 60_000 -> "<1 dk"
-            m >= 60 -> if (m % 60 == 0) "${m / 60} sa" else "${m / 60} sa ${m % 60} dk"
-            else -> "$m dk"
+            ms in 1 until 60_000 -> tr(R.string.n_1_min)
+            m >= 60 -> if (m % 60 == 0) tr(R.string.h, m / 60) else tr(R.string.h_min, m / 60, m % 60)
+            else -> tr(R.string.min, m)
         }
     }
+
+    /** Grafik etiketleri için kısa süre, ör. "1,5s" ya da "25d". */
+    fun shortDuration(ms: Long): String {
+        val m = ms / 60_000
+        return if (m >= 60) tr(R.string.h_2, "%.1f".format(appLocale, m / 60.0)) else tr(R.string.m, m)
+    }
+
+    fun hour(h: Int): String = clock(h % 24 * 60)
+
+    /** Geri sayım, dakika:saniye. */
+    fun countdown(ms: Long): String = "%02d:%02d".format(ms / 60_000, (ms / 1000) % 60)
 
     fun clock(min: Int): String = "%02d:%02d".format((min / 60) % 24, min % 60)
 }

@@ -1,5 +1,7 @@
 package dev.odak.ui
 
+import dev.odak.R
+import dev.odak.tr
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -227,15 +229,15 @@ fun ChangeText(change: Int?, fontSize: Int = 12) {
     if (change == null) return
     val up = change > 0
     Text(
-        (if (up) "↑ %" else "↓ %") + kotlin.math.abs(change),
+        (if (up) "↑ " else "↓ ") + tr(R.string.percent, kotlin.math.abs(change)),
         fontSize = fontSize.sp,
         fontWeight = FontWeight.SemiBold,
         color = if (up) C.Amber else C.Mint,
     )
 }
 
-fun Context.lockedToast(what: String = "Bu değişiklik") {
-    Toast.makeText(this, "Sıkı mod açık: $what şu an kilitli", Toast.LENGTH_SHORT).show()
+fun Context.lockedToast(what: String = tr(R.string.this_change)) {
+    Toast.makeText(this, tr(R.string.strict_mode_is_on_is_locked, what), Toast.LENGTH_SHORT).show()
 }
 
 fun Context.toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
@@ -252,7 +254,7 @@ fun roundCount(v: Double): String = when {
 fun SubHeader(title: String, onBack: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconButton(onClick = onBack, modifier = Modifier.size(44.dp).clip(CircleShape).background(C.Surface)) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri", tint = C.Text)
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr(R.string.back), tint = C.Text)
         }
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         trailing()

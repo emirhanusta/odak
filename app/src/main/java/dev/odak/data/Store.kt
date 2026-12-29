@@ -51,6 +51,9 @@ class Store(context: Context) {
     }
 
     companion object {
+        /** 0.7.2 ve öncesi hazır mesajı da kaydederdi; dil değişince değişsin diye boş sayılır. */
+        private const val OLD_DEFAULT_MESSAGE = "Bir nefes al. Buraya neden geldin?"
+
         fun dayKey(millis: Long): String =
             java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
 
@@ -143,7 +146,7 @@ class Store(context: Context) {
                 focusShorts = focusOnly("focusShorts", "shortsAlways", "shortsBlocked"),
                 suggestedApps = o.optJSONArray("suggestedApps")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
                 hideSiteNames = o.optBoolean("hideSiteNames", true),
-                message = o.optString("message", OdakState().message),
+                message = o.optString("message").takeIf { it != OLD_DEFAULT_MESSAGE }.orEmpty(),
                 attempts = o.optJSONObject("attempts")?.let { a ->
                     a.keys().asSequence().associateWith { day ->
                         val m = a.getJSONObject(day)

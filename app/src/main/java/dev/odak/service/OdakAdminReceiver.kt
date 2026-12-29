@@ -1,5 +1,7 @@
 package dev.odak.service
 
+import dev.odak.R
+import dev.odak.tr
 import android.app.admin.DeviceAdminReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,7 +13,7 @@ class OdakAdminReceiver : DeviceAdminReceiver() {
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
         val s = OdakApp.instance.store.current
         return if (Rules.strictLocked(s, System.currentTimeMillis()))
-            "Sıkı mod açık. Odak'ı devre dışı bırakmak kurallarına aykırı."
-        else "Kaldırma koruması kapanacak."
+            tr(R.string.strict_mode_is_on_disabling_odak)
+        else tr(R.string.uninstall_protection_will_be_turned_off)
     }
 }

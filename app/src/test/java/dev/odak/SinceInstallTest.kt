@@ -9,6 +9,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], qualifiers = "tr")
 class SinceInstallTest {
     private val installed = LocalDate.of(2026, 12, 10)
     private val min = 60_000L

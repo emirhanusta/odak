@@ -1,5 +1,8 @@
 package dev.odak.core
 
+import dev.odak.R
+import dev.odak.tr
+import dev.odak.trn
 import dev.odak.data.DaySummary
 import dev.odak.data.OdakState
 import java.time.LocalDate
@@ -78,7 +81,7 @@ object AppStats {
         val hasHourly = hourly.any { it > 0 }
         val hasPrevHourly = prevHourly.any { it > 0 }
         val peakHour = hourly.indices.maxByOrNull { hourly[it] } ?: 0
-        val parts = listOf("Gece 00–06" to 0..5, "Sabah 06–12" to 6..11, "Öğle 12–18" to 12..17, "Akşam 18–24" to 18..23)
+        val parts = listOf(tr(R.string.night_00_06) to 0..5, tr(R.string.morning_06_12) to 6..11, tr(R.string.afternoon_12_18) to 12..17, tr(R.string.evening_18_24) to 18..23)
             .map { (label, r) ->
                 val c = r.sumOf { hourly[it] }
                 val p = r.sumOf { prevHourly[it] }
@@ -86,12 +89,12 @@ object AppStats {
             }
 
         val (barsLabel, bars) = when (period) {
-            Period.DAY -> "Bugün, 2 saatlik dilimler" to (0 until 12).map { Bar("%02d".format(it * 2), hourly[it * 2] + hourly[it * 2 + 1]) }
-            Period.WEEK -> "Son 7 gün" to (0..6).map { i ->
+            Period.DAY -> tr(R.string.today_in_2_hour_slots) to (0 until 12).map { Bar("%02d".format(it * 2), hourly[it * 2] + hourly[it * 2 + 1]) }
+            Period.WEEK -> tr(R.string.last_7_days) to (0..6).map { i ->
                 val d = from.plusDays(i.toLong())
                 Bar(Stats.DAY_SHORT[d.dayOfWeek.value - 1], cur.firstOrNull { it.date == d }?.apps?.get(pkg)?.ms ?: 0L)
             }
-            Period.MONTH -> "Bu ay, günlere göre" to (1..today.lengthOfMonth()).map { dom ->
+            Period.MONTH -> tr(R.string.this_month_by_day) to (1..today.lengthOfMonth()).map { dom ->
                 Bar(if (dom == 1 || dom % 5 == 0) "$dom" else "", cur.firstOrNull { it.date.dayOfMonth == dom }?.apps?.get(pkg)?.ms ?: 0L)
             }
         }
@@ -106,28 +109,28 @@ object AppStats {
         val dayKeys = cur.map { it.date.toString() }.toSet()
         val attempts = state.attempts.filterKeys { it in dayKeys }.values.sumOf { it[pkg] ?: 0 }
 
-        val prevName = when (period) { Period.DAY -> "dünün aynı saatine"; Period.WEEK -> "önceki 7 güne"; Period.MONTH -> "geçen aya" }
+        val prevName = when (period) { Period.DAY -> tr(R.string.the_same_time_yesterday); Period.WEEK -> tr(R.string.the_previous_7_days); Period.MONTH -> tr(R.string.last_month) }
         val insights = mutableListOf<Insight>()
         if (change != null && abs(change) >= 10) insights += if (change > 0)
-            Insight(InsightKind.UP, "%$change arttı", "Günlük ortalaman ${prevName} göre ${Stats.duration(prevAvg)} → ${Stats.duration(avg)}.")
-        else Insight(InsightKind.DOWN, "%${-change} azaldı", "Günlük ortalaman ${prevName} göre ${Stats.duration(prevAvg)} → ${Stats.duration(avg)}.")
-        if (hasHourly && hourly[peakHour] > 0) insights += Insight(InsightKind.INFO, "En çok %02d:00 civarında".format(peakHour),
-            "Bu saatte günde ortalama ${Stats.duration(hourly[peakHour])} kullanıyorsun.")
+            Insight(InsightKind.UP, tr(R.string.up, change), tr(R.string.your_daily_average_compared_with, prevName, Stats.duration(prevAvg), Stats.duration(avg)))
+        else Insight(InsightKind.DOWN, tr(R.string.down, -change), tr(R.string.your_daily_average_compared_with, prevName, Stats.duration(prevAvg), Stats.duration(avg)))
+        if (hasHourly && hourly[peakHour] > 0) insights += Insight(InsightKind.INFO, tr(R.string.most_used_around, Stats.hour(peakHour)),
+            tr(R.string.you_use_it_for_a_day, Stats.duration(hourly[peakHour])))
         val night = (0..5).sumOf { hourly[it] }
-        if (avg > 0 && night * 100 / avg >= 20) insights += Insight(InsightKind.WARN, "Gece kullanımı yüksek",
-            "Kullanımının %${night * 100 / avg} kadarı 00:00–06:00 arasında.")
+        if (avg > 0 && night * 100 / avg >= 20) insights += Insight(InsightKind.WARN, tr(R.string.high_night_time_use),
+            tr(R.string.of_your_use_is_between_00, night * 100 / avg))
         val maxWd = weekdays.indices.maxByOrNull { weekdays[it] }
         val minWd = weekdays.indices.minByOrNull { weekdays[it] }
         if (maxWd != null && minWd != null && weekdays[maxWd] > 0 && weekdays[maxWd] >= 2 * weekdays[minWd].coerceAtLeast(1) && weekdays[maxWd] >= 10 * 60_000)
-            insights += Insight(InsightKind.INFO, "${Stats.DAY_LONG[maxWd]} günleri zirve",
-                "Son 4 haftada ${Stats.DAY_LONG[maxWd].lowercase()} günleri ortalama ${Stats.duration(weekdays[maxWd])}, " +
-                    "${Stats.DAY_LONG[minWd].lowercase()} günleri ${Stats.duration(weekdays[minWd])}.")
+            insights += Insight(InsightKind.INFO, tr(R.string.peaks_on_s, Stats.DAY_LONG[maxWd]),
+                tr(R.string.over_the_last_4_weeks_s, Stats.DAY_LONG[maxWd], Stats.duration(weekdays[maxWd])) +
+                    tr(R.string.s, Stats.DAY_LONG[minWd], Stats.duration(weekdays[minWd])))
         if (opens > 0) {
             val sess = total / opens
-            if (sess < 60_000 && opens / n >= 15) insights += Insight(InsightKind.WARN, "Sık ve kısa açılışlar",
-                "Günde ortalama ${opens / n} kez açıp her seferinde ${sess / 1000} sn kalıyorsun; refleks kontrol olabilir.")
+            if (sess < 60_000 && opens / n >= 15) insights += Insight(InsightKind.WARN, tr(R.string.frequent_short_opens),
+                tr(R.string.you_open_it_times_a_day, opens / n, sess / 1000))
         }
-        if (attempts > 0) insights += Insight(InsightKind.GOOD, "$attempts kez engellendi", "Bu dönemde engel ekranı $attempts kez seni durdurdu.")
+        if (attempts > 0) insights += Insight(InsightKind.GOOD, trn(R.plurals.blocked_times, attempts), trn(R.plurals.the_block_screen_stopped_you_times, attempts))
 
         return AppReport(
             pkg = pkg,
@@ -137,7 +140,7 @@ object AppStats {
             totalMs = total,
             avgPerDayMs = avg,
             change = change,
-            changeLabel = "$prevName göre",
+            changeLabel = tr(R.string.vs, prevName),
             sharePct = if (allTotal == 0L) 0 else (total * 100 / allTotal).toInt(),
             opens = opens,
             opensPerDay = opens.toDouble() / n,

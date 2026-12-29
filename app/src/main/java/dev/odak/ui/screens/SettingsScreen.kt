@@ -1,5 +1,10 @@
 package dev.odak.ui.screens
 
+import android.app.LocaleManager
+import android.os.LocaleList
+import dev.odak.ui.Segmented
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,23 +70,23 @@ fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Ayarlar", style = MaterialTheme.typography.headlineMedium)
+        Text(tr(R.string.settings), style = MaterialTheme.typography.headlineMedium)
         ListCard {
-            ListRow("Sıkı mod", if (state.strict.enabled) "Açık" else "Kapalı",
+            ListRow(tr(R.string.strict_mode), if (state.strict.enabled) tr(R.string.on) else tr(R.string.off_2),
                 textColor = if (state.strict.enabled) C.Mint else C.Muted, onClick = onStrict)
             RowDivider()
-            ListRow("Engel ekranı", "Mesajın ve önerdiğin uygulamalar", onClick = onBlockScreen)
+            ListRow(tr(R.string.block_screen), tr(R.string.your_message_and_suggested_apps), onClick = onBlockScreen)
         }
         ListCard {
             SwitchRow(
-                "Site filtresi",
-                if (privateDns) "Çalışmıyor: telefonun Özel DNS ayarını \"Otomatik\" yap"
-                else "Siteleri tüm tarayıcılarda engeller. Yerel VPN; trafiğin telefondan çıkmaz.",
+                tr(R.string.site_filter),
+                if (privateDns) tr(R.string.not_working_set_the_phones_private)
+                else tr(R.string.blocks_sites_in_every_browser_a),
                 state.siteFilterEnabled,
             ) { on ->
                 when {
                     on -> requestVpn()
-                    app.actions.lockedList() -> context.lockedToast("site filtresini kapatmak")
+                    app.actions.lockedList() -> context.lockedToast(tr(R.string.turning_off_the_site_filter))
                     else -> {
                         app.store.update { it.copy(siteFilterEnabled = false) }
                         DnsVpnService.stop(context)
@@ -89,49 +94,60 @@ fun SettingsScreen(
                 }
             }
             RowDivider()
-            SwitchRow("Site adlarını gizle", "Engelli site ve kelimeler bulanık görünür", state.hideSiteNames) { on ->
+            SwitchRow(tr(R.string.hide_site_names), tr(R.string.blocked_sites_and_words_are_shown), state.hideSiteNames) { on ->
                 app.store.update { it.copy(hideSiteNames = on) }
             }
         }
         ListCard {
-            ListRow("İzinler", if (needsSetup) "Eksik izin var" else "Gerekli izinler verildi",
+            ListRow(tr(R.string.permissions), if (needsSetup) tr(R.string.a_permission_is_missing) else tr(R.string.all_required_permissions_granted),
                 textColor = if (needsSetup) C.Amber else C.Muted, onClick = onSetup)
         }
+        LanguageSection()
         Spacer(Modifier.height(8.dp))
     }
+}
+
+/** Uygulama dili; seçimi Android saklar (Ayarlar > Uygulamalar > Odak > Dil ile aynı ayar). */
+@Composable
+private fun LanguageSection() {
+    val manager = LocalContext.current.getSystemService(LocaleManager::class.java)
+    val tags = listOf("", "en", "tr")
+    val selected = tags.indexOf(manager.applicationLocales.let { if (it.isEmpty) "" else it[0].language }).coerceAtLeast(0)
+    SectionTitle(tr(R.string.language))
+    Segmented(listOf(tr(R.string.system), "English", "Türkçe"), selected) { manager.applicationLocales = LocaleList.forLanguageTags(tags[it]) }
 }
 
 /** Engel ekranında görünen mesaj ve "bunun yerine" uygulamaları. */
 @Composable
 fun BlockScreenSettings(state: OdakState, onBack: () -> Unit) {
     val app = OdakApp.instance
-    var text by remember(state.message) { mutableStateOf(state.message) }
+    var text by remember(state.message) { mutableStateOf(state.messageText) }
     var picking by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SubHeader("Engel ekranı", onBack)
-        SectionTitle("Mesajın")
+        SubHeader(tr(R.string.block_screen), onBack)
+        SectionTitle(tr(R.string.your_message))
         OutlinedTextField(
             text, { text = it }, modifier = Modifier.fillMaxWidth(), minLines = 2,
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Mint, unfocusedBorderColor = C.Border),
         )
-        if (text.trim() != state.message && text.isNotBlank()) {
-            SecondaryButton("Mesajı kaydet", onClick = { app.store.update { it.copy(message = text.trim()) } })
+        if (text.trim() != state.messageText && text.isNotBlank()) {
+            SecondaryButton(tr(R.string.save_message), onClick = { app.store.update { it.copy(message = text.trim()) } })
         }
-        SectionTitle("Bunun yerine aç")
-        Text("Engellenince tek dokunuşla geçebileceğin en fazla 2 uygulama.", fontSize = 13.sp, color = C.Muted)
+        SectionTitle(tr(R.string.open_instead))
+        Text(tr(R.string.up_to_2_apps_you_can), fontSize = 13.sp, color = C.Muted)
         ListCard {
             state.suggestedApps.forEachIndexed { i, pkg ->
                 if (i > 0) RowDivider()
                 ListRow(app.catalog.label(pkg), leading = { AppIcon(pkg) }, trailing = {
                     IconButton(onClick = { app.store.update { it.copy(suggestedApps = it.suggestedApps - pkg) } }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Kaldır", tint = C.Muted)
+                        Icon(Icons.Outlined.Close, contentDescription = tr(R.string.remove), tint = C.Muted)
                     }
                 })
             }
-            if (state.suggestedApps.size < 2) AddRow("Uygulama ekle") { picking = true }
+            if (state.suggestedApps.size < 2) AddRow(tr(R.string.add_an_app)) { picking = true }
         }
     }
     if (picking) AppPicker(exclude = state.blockedApps + state.suggestedApps, onDismiss = { picking = false }) { a ->
@@ -150,10 +166,10 @@ private fun AppPicker(exclude: Set<String>, onDismiss: () -> Unit, onPick: (AppI
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = C.Surface,
-        title = { Text("Uygulama seç") },
+        title = { Text(tr(R.string.choose_an_app)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SearchField(q, "Ara") { q = it }
+                SearchField(q, tr(R.string.search)) { q = it }
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     items(apps.filter { q.isBlank() || it.label.contains(q, true) }, key = { it.pkg }) { a ->
                         Row(Modifier.fillMaxWidth().clickable { onPick(a) }.padding(vertical = 8.dp),
@@ -165,6 +181,6 @@ private fun AppPicker(exclude: Set<String>, onDismiss: () -> Unit, onPick: (AppI
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Kapat", color = C.Muted) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.close), color = C.Muted) } },
     )
 }

@@ -1,34 +1,110 @@
 # Odak
 
-Kişisel kullanım için uygulama ve site engelleyici (Android 13+). Kotlin + Jetpack Compose.
+A free app and site blocker for Android 13 and later. It blocks apps, websites, words and short-video feeds, sets daily limits, and shows where your time goes. No account, no ads, no analytics. "Odak" is Turkish for "focus".
 
-## Ne yapar
+The interface is in **English and Turkish** (Settings > Language).
 
-- **Uygulama engeli:** Engellenen uygulama açılınca engelleme ekranı gösterilir (erişilebilirlik servisi). Uygulama, site ve akışlar iki ayrı listede durur: her zaman kapalı olanlar ve yalnızca odak oturumu ya da program sırasında kapananlar.
-- **Günlük limitler:** Uygulama başına günlük süre veya açılış limiti; dolunca gün sonuna kadar engel.
-- **Site engeli:** Yerel VPN ile DNS filtresi (trafik telefondan çıkmaz) ve tarayıcı adres çubuğunda anahtar kelime kontrolü (Chrome, Brave, Edge, Firefox, Samsung Internet, Opera, DuckDuckGo).
-- **Sıkı mod:** Oturum ya da program sürerken oturumu bitirme, listeden çıkarma, programı gevşetme, Odak'ın ayar ve kaldırma ekranları, saat ayarı kilitlenir. Acil çıkış: kapalı, 10 dk bekleme ya da uzun metin yazma.
-- **Özet:** Genel, Uygulamalar, Saatler ve Analizler bölümleri. Gün/hafta/ay ekran süresi, saatlik dağılım ve en yoğun saat, 4 haftalık ısı haritası, otomatik analizler, kategori ve uygulama bazında artış/azalış, alışkanlıklar, Odak yüklenmeden önceki ve sonraki günlük ortalama.
+<p>
+  <img src="docs/screenshots/today.png" width="200" alt="Today: active blocks, focus timer, screen time and limits">
+  <img src="docs/screenshots/blocks-always.png" width="200" alt="Blocks: the Always list with apps, sites and short videos">
+  <img src="docs/screenshots/block-screen.png" width="200" alt="Block screen shown over a blocked app">
+  <img src="docs/screenshots/summary.png" width="200" alt="Summary: daily average screen time over the last week">
+</p>
 
-## Derleme
+The screenshots use sample data.
+
+## How people use it
+
+### "I never want to open Instagram"
+
+Blocks > **Always** > Add an app > Instagram. From then on, opening it shows the block screen with your own message and, if you like, a button to an app you would rather use.
+
+### "X is fine in the evening, but not while I work"
+
+Blocks > **During focus** > Add an app > X, then add a schedule such as *Work hours, Mon–Fri 09:00–18:00*. X opens normally outside those hours. The same list is also blocked whenever you start a focus session by hand.
+
+<p>
+  <img src="docs/screenshots/blocks-focus.png" width="200" alt="Blocks: the During focus list, blocked until 18:00">
+  <img src="docs/screenshots/schedules.png" width="200" alt="Schedules: Work hours and Sleep">
+</p>
+
+### "I need YouTube, just less of it"
+
+Tap YouTube in the list and set 60 minutes or 10 opens a day. Turn on **YouTube Shorts** under *Short videos and feeds* to lose the Shorts player and keep the rest of the app. You get a notification at 50% and 90% of a daily limit.
+
+<p>
+  <img src="docs/screenshots/app-rule.png" width="200" alt="Limits for one app: time per day, opens per day, opens per hour">
+</p>
+
+### "I know I will cheat"
+
+Turn on **Strict mode**. While a focus session or schedule is running you cannot end it, remove blocks, loosen limits or uninstall Odak. For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way out at all.
+
+<p>
+  <img src="docs/screenshots/focus.png" width="200" alt="A running focus session with strict mode on">
+  <img src="docs/screenshots/strict.png" width="200" alt="Strict mode: emergency unlock and what is locked">
+</p>
+
+### "Is it working?"
+
+The **Summary** page compares days, weeks and months, shows your busiest hours, and points out what is going well and what to watch out for. *Since Odak* compares your screen time before and after installing.
+
+<p>
+  <img src="docs/screenshots/insights.png" width="200" alt="Insights with the All, Going well and Watch out filters">
+  <img src="docs/screenshots/summary-hours.png" width="200" alt="Usage by hour and a weekly heat map">
+  <img src="docs/screenshots/app-detail.png" width="200" alt="Details for a single app">
+</p>
+
+## Features
+
+- **Apps:** always blocked, or only during focus sessions and schedules
+- **Limits:** minutes per day, opens per day, opens per hour
+- **Sites and words:** a DNS filter for every browser, plus an address bar check in Chrome, Brave, Edge, Firefox, Samsung Internet, Opera and DuckDuckGo
+- **Short videos and feeds:** YouTube Shorts, Instagram Reels, the X "For you" tab and X video scrolling, with the rest of the app left alone
+- **Focus sessions, schedules and strict mode**
+- **Summary:** screen time, hours, habits, per-app details and insights
+
+## Install
+
+1. Download the APK from [Releases](https://github.com/emirhanusta/odak/releases) and open it on your phone. Allow your browser or file manager to install unknown apps if asked.
+2. Open Odak and follow the Setup page.
+3. If the accessibility switch is grey, Android has locked it because the app does not come from a store. Go to Settings > Apps > Odak > ⋮ > **Allow restricted settings**, then try again. The menu item appears only after you have tapped the grey switch once.
+
+## Permissions and privacy
+
+Usage data, blocks and settings are stored only on your phone. Odak has no server.
+
+| Permission | Why |
+|---|---|
+| Accessibility service | Notices when a blocked app, feed or address opens, and shows the block screen |
+| Usage access | Screen time, limits and the summary |
+| VPN | A filter that runs on the phone and handles DNS lookups only. While it is on, lookups that are not blocked go to Cloudflare (1.1.1.1) or Google (8.8.8.8) DNS. |
+| Notifications | Limit alerts, and the notice that keeps the service running |
+| Battery exception | Keeps the phone from stopping Odak in the background |
+| Device admin (optional) | Makes Odak harder to uninstall in strict mode |
+
+## Known limits
+
+- Android keeps detailed usage data for only a few days. Odak saves a summary every day, so the monthly view fills in over time.
+- The DNS filter is bypassed when Private DNS is set to a specific server, or when a browser uses its own secure DNS provider. The address bar check still works.
+- Only one VPN can run at a time on Android, so the site filter cannot run together with another VPN app.
+- Feed blocking depends on the layout of the other apps and can break when they change.
+- Schedules apply to the whole *During focus* list. There is no separate list per schedule.
+
+## Build
+
+Requires JDK 17 and the Android SDK.
 
 ```bash
-export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 ANDROID_HOME=~/Android/Sdk
-./gradlew testDebugUnitTest assembleRelease
+./gradlew testDebugUnitTest assembleDebug
 ```
 
-Release APK: `app/build/outputs/apk/release/app-release.apk`. İmza anahtarı `odak-release.jks`, şifresi `keystore.properties` içinde (ikisi de git dışında). **Bu iki dosyayı yedekle:** güncellemeyi eski sürümün üstüne kurmak için aynı anahtar gerekir.
+A release build is signed when `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) is present; neither it nor the keystore is in this repository.
 
-## Telefona kurulum
+The tests draw every page in both languages. The screenshots above come from `EnglishScreensTest`, which writes them to `app/build/readme`.
 
-USB ile: `~/Android/Sdk/platform-tools/adb install -r dist/odak-0.1.0.apk`
+### Adding a language
 
-Ya da APK'yı telefona atıp dosya yöneticisinden aç ("Bilinmeyen uygulamaları yükle" iznini ver).
+Copy `app/src/main/res/values/strings.xml` to `values-<code>/strings.xml`, translate it, then add the code to `res/xml/locales_config.xml` and to `LanguageSection` in `SettingsScreen.kt`.
 
-İlk açılışta Kurulum ekranındaki adımları sırayla tamamla. Android 13 erişilebilirlik iznini mağaza dışı uygulamalarda kilitler: Ayarlar > Uygulamalar > Odak > sağ üst ⋮ > **Kısıtlı ayarlara izin ver**.
-
-## Bilinen sınırlar
-
-- Android kullanım olaylarını yalnızca birkaç gün saklar; Odak her gün özet kaydeder, aylık görünüm zamanla dolar.
-- Özel DNS "belirli bir sunucu" modundaysa veya bir tarayıcıda kendi güvenli DNS sağlayıcısı seçiliyse DNS filtresi atlanır (adres çubuğu kontrolü yine çalışır).
-- Programlar "Odak sırasında" listesinin tamamını uygular (program başına ayrı liste yok).
+Built with Kotlin and Jetpack Compose.

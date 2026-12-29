@@ -1,5 +1,8 @@
 package dev.odak.ui.screens
 
+import dev.odak.R
+import dev.odak.tr
+import dev.odak.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +64,8 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
+import android.text.format.DateFormat
+import dev.odak.appLocale
 
 private data class TodayUsage(val day: DaySummary, val change: Int?)
 
@@ -100,8 +104,8 @@ fun TodayScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(LocalDate.now().format(DateTimeFormatter.ofPattern("d MMMM EEEE", Locale("tr"))), fontSize = 13.sp, color = C.Muted)
-                Text("Bugün", style = MaterialTheme.typography.headlineMedium)
+                Text(LocalDate.now().format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(appLocale, "dMMMMEEEE"), appLocale)), fontSize = 13.sp, color = C.Muted)
+                Text(tr(R.string.today), style = MaterialTheme.typography.headlineMedium)
             }
             // Kapalıyken de görünür ki özellik Ayarlar'da saklı kalmasın.
             val strict = state.strict.enabled
@@ -111,14 +115,14 @@ fun TodayScreen(
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(if (strict) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null, tint = tint, modifier = Modifier.size(14.dp))
-                Text(if (strict) "Sıkı mod açık" else "Sıkı mod kapalı", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                Text(if (strict) tr(R.string.strict_mode_on_2) else tr(R.string.strict_mode_off), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = tint)
             }
         }
 
         if (needsSetup) OdakCard(color = C.AmberDark, onClick = onSetup, padding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = C.Amber)
-                Text("Engeller için gereken izinler eksik. Tamamlamak için dokun.", fontSize = 14.sp, color = C.Text)
+                Text(tr(R.string.permissions_needed_for_blocking_are_missing), fontSize = 14.sp, color = C.Text)
             }
         }
 
@@ -143,7 +147,7 @@ fun TodayScreen(
         val limits = state.limits.values.filter { (it.minutes > 0 || it.opens > 0) && !state.appAlwaysBlocked(it.pkg) }
         val day = usage?.day
         if (limits.isNotEmpty() && day != null) {
-            SectionTitle("Limitler")
+            SectionTitle(tr(R.string.limits))
             OdakCard(padding = 16.dp, radius = 18.dp) {
                 limits.forEach { l -> LimitProgress(l, day) { ruleFor = l.pkg } }
             }
@@ -153,13 +157,13 @@ fun TodayScreen(
     ruleFor?.let { AppRuleSheet(it, state) { ruleFor = null } }
 }
 
-private const val NO_BLOCKS = "Henüz engel yok"
-private const val WAITING = "Engeller beklemede"
+private val NO_BLOCKS get() = tr(R.string.no_blocks_yet)
+private val WAITING get() = tr(R.string.blocks_are_waiting)
 
 /** Koruma durumunun başlığı ve açıklaması. */
 private fun protection(state: OdakState, now: Long): Pair<String, String> {
     if (state.blockedApps.isEmpty() && state.blockedSites.isEmpty() && state.keywords.isEmpty() && state.shortsBlocked.isEmpty()) {
-        return NO_BLOCKS to "Uygulama ya da site seçmek için dokun"
+        return NO_BLOCKS to tr(R.string.tap_to_choose_apps_or_sites)
     }
     // Yalnızca şu an gerçekten çalışan engeller sayılır.
     val all = Rules.blockingActive(state, now)
@@ -167,15 +171,15 @@ private fun protection(state: OdakState, now: Long): Pair<String, String> {
     val sites = (state.blockedSites + state.keywords).count { all || it !in state.focusSites }
     val shorts = state.shortsBlocked.count { all || it !in state.focusShorts }
     val counts = listOfNotNull(
-        apps.takeIf { it > 0 }?.let { "$it uygulama" },
-        sites.takeIf { it > 0 }?.let { "$it site" },
-        shorts.takeIf { it > 0 }?.let { "$it akış" },
+        apps.takeIf { it > 0 }?.let { trn(R.plurals.apps_3, it) },
+        sites.takeIf { it > 0 }?.let { trn(R.plurals.sites, it) },
+        shorts.takeIf { it > 0 }?.let { trn(R.plurals.feeds, it) },
     ).joinToString(" · ")
     return when {
-        counts.isNotEmpty() -> "Engeller açık" to counts
+        counts.isNotEmpty() -> tr(R.string.blocks_are_on) to counts
         else -> {
             val next = state.schedules.filter { it.enabled }.mapNotNull { sc -> Rules.scheduleNextStart(sc, now)?.let { sc to it } }.minByOrNull { it.second }
-            WAITING to (next?.let { "Sıradaki: ${it.first.name}, ${dayAndClock(it.second)}" } ?: "Odak oturumu başlatınca devreye girer")
+            WAITING to (next?.let { tr(R.string.next, it.first.name, dayAndClock(it.second)) } ?: tr(R.string.they_apply_when_you_start_a))
         }
     }
 }
@@ -186,17 +190,17 @@ private fun FocusCard(state: OdakState, now: Long, minutes: Int, onMinutes: (Int
     if (f != null && Rules.focusActive(state, now)) {
         val left = (f.endAt - now).coerceAtLeast(0)
         OdakCard(onClick = onFocus, color = C.MintDark) {
-            Text("Odak oturumu sürüyor", fontSize = 13.sp, color = C.Mint)
-            Text("%02d:%02d kaldı".format(left / 60_000, (left / 1000) % 60), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(tr(R.string.focus_session_running), fontSize = 13.sp, color = C.Mint)
+            Text(tr(R.string.left, Stats.countdown(left)), fontSize = 32.sp, fontWeight = FontWeight.Bold)
         }
         return
     }
     OdakCard {
-        Text("Odaklan", style = MaterialTheme.typography.titleLarge)
+        Text(tr(R.string.focus), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(25, 45, 60, 90).forEach { m -> DurationChip(Modifier.weight(1f), "$m dk", minutes == m) { onMinutes(m) } }
+            listOf(25, 45, 60, 90).forEach { m -> DurationChip(Modifier.weight(1f), tr(R.string.min, m), minutes == m) { onMinutes(m) } }
         }
-        PrimaryButton("Başlat", onClick = {
+        PrimaryButton(tr(R.string.start_2), onClick = {
             OdakApp.instance.actions.startFocus(minutes)
             onFocus()
         })
@@ -208,17 +212,17 @@ private fun UsageCard(usage: TodayUsage?, onStats: () -> Unit) {
     val app = OdakApp.instance
     OdakCard(onClick = onStats) {
         Row {
-            Text("Ekran süresi", fontSize = 13.sp, color = C.Muted, modifier = Modifier.weight(1f))
+            Text(tr(R.string.screen_time), fontSize = 13.sp, color = C.Muted, modifier = Modifier.weight(1f))
             Text("›", fontSize = 18.sp, color = C.Muted)
         }
         if (usage == null) {
-            Text(if (Permissions.usageAccess(LocalContext.current)) "Hesaplanıyor…" else "Kullanım erişimi izni gerekli", fontSize = 14.sp, color = C.Muted)
+            Text(if (Permissions.usageAccess(LocalContext.current)) tr(R.string.calculating) else tr(R.string.usage_access_is_needed), fontSize = 14.sp, color = C.Muted)
             return@OdakCard
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(Stats.duration(usage.day.total).ifEmpty { "0 dk" }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(Stats.duration(usage.day.total).ifEmpty { tr(R.string.n_0_min) }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             usage.change?.let {
-                Text(if (it <= 0) "dünden %${-it} az" else "dünden %$it fazla", fontSize = 13.sp,
+                Text(if (it <= 0) tr(R.string.less_than_yesterday, -it) else tr(R.string.more_than_yesterday, it), fontSize = 13.sp,
                     color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
@@ -247,7 +251,7 @@ private fun LimitProgress(l: AppLimit, day: DaySummary, onClick: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row {
                 Text(OdakApp.instance.catalog.label(l.pkg), fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.weight(1f))
-                Text(if (time >= count) "$min / ${l.minutes} dk" else "$opens / ${l.opens} açılış", fontSize = 13.sp,
+                Text(if (time >= count) tr(R.string.min_3, min, l.minutes) else tr(R.string.opens_2, opens, l.opens), fontSize = 13.sp,
                     color = if (f >= 0.8f) C.Amber else C.Muted)
             }
             ProgressLine(f, if (f >= 0.8f) C.Amber else C.Mint)
@@ -270,7 +274,7 @@ internal fun dayAndClock(t: Long): String {
     val c = "%02d:%02d".format(z.hour, z.minute)
     return when (ChronoUnit.DAYS.between(LocalDate.now(), z.toLocalDate())) {
         0L -> c
-        1L -> "yarın $c"
+        1L -> tr(R.string.tomorrow, c)
         else -> "${Stats.DAY_SHORT[z.dayOfWeek.value - 1]} $c"
     }
 }

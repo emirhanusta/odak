@@ -78,28 +78,28 @@ object Rules {
         if ((s.allowances[pkg] ?: 0L) > now) return null
         if (pkg in s.blockedApps) {
             s.focus?.takeIf { now < it.endAt }?.let {
-                return BlockReason(BlockKind.FOCUS, "Odak oturumu", it.endAt)
+                return BlockReason(BlockKind.FOCUS, it.endAt)
             }
             activeSchedules(s, now).maxByOrNull { it.second }?.let { (sc, until) ->
-                return BlockReason(BlockKind.SCHEDULE, "“${sc.name}” kuralı", until)
+                return BlockReason(BlockKind.SCHEDULE, until, schedule = sc.name)
             }
-            if (pkg !in s.focusApps) return BlockReason(BlockKind.ALWAYS, "Engel listende", null)
+            if (pkg !in s.focusApps) return BlockReason(BlockKind.ALWAYS, null)
         }
         val limit = s.limits[pkg] ?: return null
         if (usage == null) return null
         val tomorrow = toMillis(local(now).toLocalDate().plusDays(1).atStartOfDay())
         if (limit.minutes > 0 && usage.millis(pkg) >= limit.minutes * 60_000L) {
-            return BlockReason(BlockKind.LIMIT_TIME, "Günlük ${limit.minutes} dk limitin doldu", tomorrow)
+            return BlockReason(BlockKind.LIMIT_TIME, tomorrow, limit = limit.minutes)
         }
         if (limit.opens > 0 && usage.opens(pkg) > limit.opens) {
-            return BlockReason(BlockKind.LIMIT_OPENS, "Günlük ${limit.opens} açılış limitin doldu", tomorrow)
+            return BlockReason(BlockKind.LIMIT_OPENS, tomorrow, limit = limit.opens)
         }
         if (limit.opensPerHour > 0) {
             // Şu anki açılış hariç son 60 dk'daki açılışlar (şimdiki oturum birkaç sn önce başlamış olabilir).
             val earlier = usage.startsOf(pkg).filter { it in (now - HOUR_MS)..(now - 5_000) }.sorted()
             if (earlier.size >= limit.opensPerHour) {
                 val until = earlier[earlier.size - limit.opensPerHour] + HOUR_MS
-                return BlockReason(BlockKind.LIMIT_HOURLY, "Saatte ${limit.opensPerHour} açılış limitin doldu", until)
+                return BlockReason(BlockKind.LIMIT_HOURLY, until, limit = limit.opensPerHour)
             }
         }
         return null

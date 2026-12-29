@@ -1,5 +1,7 @@
 package dev.odak.core
 
+import dev.odak.R
+import dev.odak.tr
 import dev.odak.data.DaySummary
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -55,7 +57,7 @@ data class SinceInstall(
             return SinceInstall(
                 beforeMs = b, beforeDays = before.size, afterMs = a, afterDays = after.size,
                 change = percent(b.coerceAtLeast(1), a),
-                bars = listOf(Bar("Önce", b)) + weeks.map { (w, list) -> Bar("${w + 1}. hf", avg(list)) },
+                bars = listOf(Bar(tr(R.string.before), b)) + weeks.map { (w, list) -> Bar(tr(R.string.w, w + 1), avg(list)) },
                 apps = apps,
             )
         }

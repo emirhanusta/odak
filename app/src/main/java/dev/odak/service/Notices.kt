@@ -1,5 +1,8 @@
 package dev.odak.service
 
+import dev.odak.R
+import dev.odak.tr
+import dev.odak.trn
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,13 +24,13 @@ object Notices {
 
     fun guard(context: Context): Notification {
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(GUARD_CHANNEL, "Odak açık", NotificationManager.IMPORTANCE_MIN).apply {
-            description = "Telefonun Odak'ı arka planda kapatmaması için gereken kalıcı bildirim. Sessizdir."
+        nm.createNotificationChannel(NotificationChannel(GUARD_CHANNEL, tr(R.string.odak_is_running), NotificationManager.IMPORTANCE_MIN).apply {
+            description = tr(R.string.the_ongoing_notification_that_keeps_the)
             setShowBadge(false)
         })
         return Notification.Builder(context, GUARD_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
-            .setContentTitle("Odak engelleri koruyor")
+            .setContentTitle(tr(R.string.odak_is_guarding_your_blocks))
             .setContentIntent(openApp(context))
             .setOngoing(true)
             .build()
@@ -61,18 +64,18 @@ object Notices {
         val left = buildList {
             if (limit.minutes > 0) {
                 val rest = limit.minutes * 60_000L - ms
-                add("${Stats.duration(rest).ifEmpty { "1 dk" }} kaldı")
+                add(tr(R.string.left, Stats.duration(rest).ifEmpty { tr(R.string.n_1_min_2) }))
             }
-            if (limit.opens > 0) add("${(limit.opens - opens).coerceAtLeast(0)} açılış kaldı")
+            if (limit.opens > 0) add(trn(R.plurals.opens_left, (limit.opens - opens).coerceAtLeast(0)))
         }.joinToString(" · ")
         val nm = context.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(LIMIT_CHANNEL, "Limit uyarıları", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Günlük limitin yarısı ve %90'ı dolduğunda."
+        nm.createNotificationChannel(NotificationChannel(LIMIT_CHANNEL, tr(R.string.limit_alerts), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = tr(R.string.when_half_and_90_of_a)
         })
         val n = Notification.Builder(context, LIMIT_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("$label: günlük limitin %$threshold'i doldu")
-            .setContentText(if (threshold >= 90) "$left. Limit dolunca gün sonuna kadar engellenecek." else left)
+            .setContentTitle(tr(R.string.of_the_daily_limit_used, label, threshold))
+            .setContentText(if (threshold >= 90) tr(R.string.once_the_limit_is_reached_it, left) else left)
             .setContentIntent(openApp(context))
             .setAutoCancel(true)
             .build()

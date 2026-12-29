@@ -1,5 +1,7 @@
 package dev.odak.core
 
+import dev.odak.R
+import dev.odak.tr
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -49,15 +51,15 @@ class AppCatalog(private val context: Context) {
     fun category(pkg: String): String {
         val c = try { pm.getApplicationInfo(pkg, 0).category } catch (e: Exception) { ApplicationInfo.CATEGORY_UNDEFINED }
         return when (c) {
-            ApplicationInfo.CATEGORY_SOCIAL -> "Sosyal"
-            ApplicationInfo.CATEGORY_VIDEO -> "Video"
-            ApplicationInfo.CATEGORY_AUDIO -> "Müzik"
-            ApplicationInfo.CATEGORY_GAME -> "Oyun"
-            ApplicationInfo.CATEGORY_NEWS -> "Haber"
-            ApplicationInfo.CATEGORY_IMAGE -> "Fotoğraf"
-            ApplicationInfo.CATEGORY_MAPS -> "Harita"
-            ApplicationInfo.CATEGORY_PRODUCTIVITY -> "Üretkenlik"
-            else -> if (pkg in COMMUNICATION) "İletişim" else "Diğer"
+            ApplicationInfo.CATEGORY_SOCIAL -> tr(R.string.social)
+            ApplicationInfo.CATEGORY_VIDEO -> tr(R.string.video)
+            ApplicationInfo.CATEGORY_AUDIO -> tr(R.string.music)
+            ApplicationInfo.CATEGORY_GAME -> tr(R.string.games)
+            ApplicationInfo.CATEGORY_NEWS -> tr(R.string.news)
+            ApplicationInfo.CATEGORY_IMAGE -> tr(R.string.photos)
+            ApplicationInfo.CATEGORY_MAPS -> tr(R.string.maps)
+            ApplicationInfo.CATEGORY_PRODUCTIVITY -> tr(R.string.productivity)
+            else -> if (pkg in COMMUNICATION) tr(R.string.communication) else tr(R.string.other)
         }
     }
 

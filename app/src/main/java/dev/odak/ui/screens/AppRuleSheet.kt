@@ -1,5 +1,7 @@
 package dev.odak.ui.screens
 
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,11 +70,11 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
     fun save() {
         val limit = AppLimit(pkg, minutes, opens, perHour)
         if (limit != old && !app.actions.saveLimit(pkg, minutes, opens, perHour)) {
-            context.lockedToast("limiti gevşetmek")
+            context.lockedToast(tr(R.string.loosening_a_limit))
             return
         }
         if (mode != oldMode && !app.actions.setBlockedApp(pkg, mode > 0, focusOnly = mode == 1)) {
-            context.lockedToast("engeli kaldırmak")
+            context.lockedToast(tr(R.string.removing_a_block))
             return
         }
         onDone()
@@ -87,24 +89,24 @@ internal fun AppRuleEditor(pkg: String, state: OdakState, onDone: () -> Unit) {
             Text(remember(pkg) { app.catalog.label(pkg) }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Engelle", fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Segmented(listOf("Engel yok", "Odakta", "Her zaman"), mode, C.Surface2) { mode = it }
+            Text(tr(R.string.block), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Segmented(listOf(tr(R.string.off), tr(R.string.during_focus), tr(R.string.always)), mode, C.Surface2) { mode = it }
             Text(
                 when (mode) {
-                    2 -> "Uygulama hiç açılmaz."
-                    1 -> "Odak oturumunda ve programlarda açılmaz."
-                    else -> "Uygulama açılır; aşağıdan limit koyabilirsin."
+                    2 -> tr(R.string.the_app_never_opens)
+                    1 -> tr(R.string.it_will_not_open_during_focus)
+                    else -> tr(R.string.the_app_opens_you_can_set)
                 },
                 fontSize = 13.sp, color = C.Muted,
             )
         }
         // Her zaman engelli bir uygulamada limitin etkisi olmaz; kafa karıştırmasın.
         if (mode != 2) {
-            LimitPicker("Günlük süre", "dk", listOf(10, 15, 20, 30, 45, 60, 90, 120), minutes) { minutes = it }
-            LimitPicker("Günde kaç kez açılsın", "kez", listOf(3, 5, 10, 15, 20, 30), opens) { opens = it }
-            LimitPicker("Saatte kaç kez açılsın", "kez", listOf(1, 2, 3, 5, 10), perHour) { perHour = it }
+            LimitPicker(tr(R.string.time_per_day), tr(R.string.min_2), listOf(10, 15, 20, 30, 45, 60, 90, 120), minutes) { minutes = it }
+            LimitPicker(tr(R.string.opens_per_day), tr(R.string.times), listOf(3, 5, 10, 15, 20, 30), opens) { opens = it }
+            LimitPicker(tr(R.string.opens_per_hour), tr(R.string.times), listOf(1, 2, 3, 5, 10), perHour) { perHour = it }
         }
-        PrimaryButton("Kaydet", onClick = ::save)
+        PrimaryButton(tr(R.string.save), onClick = ::save)
     }
 }
 
@@ -116,9 +118,9 @@ private fun LimitPicker(title: String, unit: String, presets: List<Int>, value: 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Limitsiz", selected = value == 0, onClick = { onChange(0) })
+            Pill(tr(R.string.no_limit), selected = value == 0, onClick = { onChange(0) })
             options.forEach { o -> Pill("$o $unit", selected = value == o, onClick = { onChange(o) }) }
-            Pill("Diğer…", onClick = { custom = true })
+            Pill(tr(R.string.other_2), onClick = { custom = true })
         }
     }
     if (custom) {
@@ -136,10 +138,10 @@ private fun LimitPicker(title: String, unit: String, presets: List<Int>, value: 
             },
             confirmButton = {
                 TextButton(enabled = (text.toIntOrNull() ?: 0) > 0, onClick = { onChange(text.toInt()); custom = false }) {
-                    Text("Tamam", color = C.Mint)
+                    Text(tr(R.string.ok), color = C.Mint)
                 }
             },
-            dismissButton = { TextButton(onClick = { custom = false }) { Text("Vazgeç", color = C.Muted) } },
+            dismissButton = { TextButton(onClick = { custom = false }) { Text(tr(R.string.cancel), color = C.Muted) } },
         )
     }
 }

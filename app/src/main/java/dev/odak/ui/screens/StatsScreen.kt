@@ -1,5 +1,7 @@
 package dev.odak.ui.screens
 
+import dev.odak.R
+import dev.odak.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +95,7 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Özet", style = MaterialTheme.typography.headlineMedium)
+            Text(tr(R.string.summary), style = MaterialTheme.typography.headlineMedium)
             SectionTabs(StatsSection.entries.map { it.label }, section.ordinal) { section = StatsSection.entries[it] }
             Segmented(Period.entries.map { it.label }, period.ordinal) { period = Period.entries[it] }
         }
@@ -106,14 +108,14 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
                 val r = report
                 when {
                     !Permissions.usageAccess(context) ->
-                        Text("Özet için \"Kullanım erişimi\" izni gerekiyor. Ayarlar > İzinler'den verebilirsin.", color = C.Muted)
-                    r == null -> Text("Hesaplanıyor…", color = C.Muted)
+                        Text(tr(R.string.the_summary_needs_the_usage_access), color = C.Muted)
+                    r == null -> Text(tr(R.string.calculating), color = C.Muted)
                     else -> when (section) {
                         StatsSection.GENERAL -> GeneralSection(r, since)
                         StatsSection.APPS -> AppsSection(r, showAll, { showAll = !showAll }, onApp)
                         StatsSection.HOURS -> {
                             HourlyCard(r)
-                            SectionTitle("Haftalık yoğunluk")
+                            SectionTitle(tr(R.string.your_week_at_a_glance))
                             HeatCard(r)
                         }
                         StatsSection.INSIGHTS -> InsightsSection(r, insightFilter) { insightFilter = it }
@@ -124,43 +126,45 @@ fun StatsScreen(state: OdakState, onApp: (String, Period) -> Unit) {
     }
 }
 
-private enum class StatsSection(val label: String) {
-    GENERAL("Genel"), APPS("Uygulamalar"), HOURS("Saatler"), INSIGHTS("Analizler")
+private enum class StatsSection(private val text: () -> String) {
+    GENERAL({ tr(R.string.overview) }), APPS({ tr(R.string.apps) }), HOURS({ tr(R.string.hours) }), INSIGHTS({ tr(R.string.insights) });
+
+    val label get() = text()
 }
 
 @Composable
 private fun GeneralSection(r: StatsReport, since: SinceInstall?) {
     TotalCard(r)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Tile(Modifier.weight(1f), r.unlocksPerDay.roundToInt().toString(), if (r.period == Period.DAY) "ekran açma" else "ekran açma / gün")
-        Tile(Modifier.weight(1f), r.attempts.toString(), "engellenen", C.Amber)
-        Tile(Modifier.weight(1f), Stats.duration(r.focusMs).ifEmpty { "0 dk" }, "odakta geçen", C.Mint)
+        Tile(Modifier.weight(1f), r.unlocksPerDay.roundToInt().toString(), if (r.period == Period.DAY) tr(R.string.unlocks) else tr(R.string.unlocks_day))
+        Tile(Modifier.weight(1f), r.attempts.toString(), tr(R.string.blocked), C.Amber)
+        Tile(Modifier.weight(1f), Stats.duration(r.focusMs).ifEmpty { tr(R.string.n_0_min) }, tr(R.string.in_focus), C.Mint)
     }
     if (r.period == Period.MONTH && r.dayCount < 10) {
-        Text("Not: Android eski kullanım verisini yalnızca birkaç gün saklar. Odak her gün özet kaydettiği için aylık görünüm zamanla dolacak.",
+        Text(tr(R.string.note_android_keeps_old_usage_data),
             fontSize = 12.sp, color = C.Muted, lineHeight = 16.sp)
     }
 
     if (since != null) {
-        SectionTitle("Odak'tan beri")
+        SectionTitle(tr(R.string.since_odak))
         SinceInstallCard(since)
     }
 
-    SectionTitle("Alışkanlıklar")
+    SectionTitle(tr(R.string.habits))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Habit(Modifier.weight(1f), "İlk açılış", r.avgFirstUseMin?.let { Stats.clock(it) } ?: "–", "ortalama")
-        Habit(Modifier.weight(1f), "Son kullanım", r.avgLastUseMin?.let { Stats.clock(it) } ?: "–", "ortalama",
+        Habit(Modifier.weight(1f), tr(R.string.first_unlock), r.avgFirstUseMin?.let { Stats.clock(it) } ?: "–", tr(R.string.average))
+        Habit(Modifier.weight(1f), tr(R.string.last_use), r.avgLastUseMin?.let { Stats.clock(it) } ?: "–", tr(R.string.average),
             amber = (r.avgLastUseMin ?: 0) >= 23 * 60)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val l = r.longest
-        Habit(Modifier.weight(1f), "En uzun oturum", l?.let { Stats.duration(it.second) } ?: "–",
+        Habit(Modifier.weight(1f), tr(R.string.longest_session_2), l?.let { Stats.duration(it.second) } ?: "–",
             l?.let {
                 val t = Instant.ofEpochMilli(it.third).atZone(ZoneId.systemDefault())
                 "${OdakApp.instance.catalog.label(it.first).take(14)}, ${Stats.DAY_SHORT[t.dayOfWeek.value - 1]} %02d:%02d".format(t.hour, t.minute)
             } ?: "")
         val s = r.avgSessionMs / 1000
-        Habit(Modifier.weight(1f), "Ortalama oturum", if (s >= 60) "${s / 60} dk ${s % 60} sn" else "$s sn", "açılış başına")
+        Habit(Modifier.weight(1f), tr(R.string.average_session_2), if (s >= 60) tr(R.string.min_s, s / 60, s % 60) else tr(R.string.s_2, s), tr(R.string.per_open))
     }
 }
 
@@ -168,7 +172,7 @@ private fun GeneralSection(r: StatsReport, since: SinceInstall?) {
 private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Unit, onApp: (String, Period) -> Unit) {
     OdakCard(padding = 16.dp, radius = 18.dp) {
         val max = r.apps.maxOfOrNull { it.ms }?.coerceAtLeast(1) ?: 1
-        if (r.apps.isEmpty()) Text("Bu dönemde kullanım yok.", color = C.Muted, fontSize = 13.sp)
+        if (r.apps.isEmpty()) Text(tr(R.string.no_usage_in_this_period), color = C.Muted, fontSize = 13.sp)
         r.apps.take(if (showAll) r.apps.size else TOP_APPS).forEachIndexed { i, a ->
             Row(Modifier.clickable { onApp(a.pkg, r.period) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppIcon(a.pkg, 38.dp)
@@ -180,21 +184,21 @@ private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Uni
                     ProgressLine(a.ms.toFloat() / max, C.Palette[i % C.Palette.size], 5.dp)
                     Row {
                         val opens = roundCount(a.opens)
-                        Text("$opens kez açıldı" + perDay(r), fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f))
+                        Text(tr(R.string.opened_times, opens) + perDay(r), fontSize = 11.sp, color = C.Muted, modifier = Modifier.weight(1f))
                         ChangeText(a.change, 11)
                     }
                 }
                 Text("›", fontSize = 18.sp, color = C.Muted)
             }
         }
-        if (r.apps.size > TOP_APPS) Text(if (showAll) "Daha az göster" else "Tümünü göster (${r.apps.size})",
+        if (r.apps.size > TOP_APPS) Text(if (showAll) tr(R.string.show_less) else tr(R.string.show_all, r.apps.size),
             color = C.Mint, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.fillMaxWidth().clickable { onToggleAll() }.padding(top = 4.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 
     if (r.categories.isNotEmpty()) {
-        SectionTitle("Kategoriler")
+        SectionTitle(tr(R.string.categories))
         OdakCard {
             val total = r.categories.sumOf { it.ms }.coerceAtLeast(1)
             Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -215,10 +219,13 @@ private fun AppsSection(r: StatsReport, showAll: Boolean, onToggleAll: () -> Uni
 }
 
 /** Analiz filtresi; bilgi türündekiler ne iyi ne kötü olduğu için yalnızca "Tümü"nde görünür. */
-private enum class InsightFilter(val label: String, val empty: String, val kinds: Set<InsightKind>) {
-    ALL("Tümü", "Bu dönemde öne çıkan bir değişiklik yok.", InsightKind.entries.toSet()),
-    GOOD("İyi giden", "Bu dönemde öne çıkan bir iyileşme yok.", setOf(InsightKind.DOWN, InsightKind.GOOD)),
-    ATTENTION("Dikkat", "Bu dönemde dikkat edilecek bir şey yok.", setOf(InsightKind.UP, InsightKind.WARN)),
+private enum class InsightFilter(private val labelText: () -> String, private val emptyText: () -> String, val kinds: Set<InsightKind>) {
+    ALL({ tr(R.string.all) }, { tr(R.string.nothing_stands_out_in_this_period) }, InsightKind.entries.toSet()),
+    GOOD({ tr(R.string.going_well) }, { tr(R.string.no_notable_improvement_in_this_period) }, setOf(InsightKind.DOWN, InsightKind.GOOD)),
+    ATTENTION({ tr(R.string.watch_out) }, { tr(R.string.nothing_to_watch_out_for_in) }, setOf(InsightKind.UP, InsightKind.WARN));
+
+    val label get() = labelText()
+    val empty get() = emptyText()
 }
 
 @Composable
@@ -255,16 +262,16 @@ private fun InsightsSection(r: StatsReport, filter: InsightFilter, onFilter: (In
 /** "Tümünü göster"e dokunmadan listelenen uygulama sayısı. */
 private const val TOP_APPS = 8
 
-private fun perDay(r: StatsReport) = if (r.period == Period.DAY) "" else " / gün"
+private fun perDay(r: StatsReport) = if (r.period == Period.DAY) "" else tr(R.string.day_2)
 
 @Composable
 private fun TotalCard(r: StatsReport) {
     OdakCard {
         Text(r.totalLabel, fontSize = 13.sp, color = C.Muted)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(Stats.duration(r.totalMs).ifEmpty { "0 dk" }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(Stats.duration(r.totalMs).ifEmpty { tr(R.string.n_0_min) }, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             r.totalChange?.let {
-                Text((if (it <= 0) "↓ %${-it} " else "↑ %$it ") + r.changeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                Text((if (it <= 0) "↓ " else "↑ ") + tr(R.string.percent, kotlin.math.abs(it)) + " " + r.changeLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     color = if (it <= 0) C.Mint else C.Amber, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
@@ -277,7 +284,7 @@ private fun TotalCard(r: StatsReport) {
 @Composable
 private fun SinceInstallCard(s: SinceInstall) {
     OdakCard {
-        Text("Günlük ortalama ekran süresi", fontSize = 13.sp, color = C.Muted)
+        Text(tr(R.string.average_daily_screen_time), fontSize = 13.sp, color = C.Muted)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(Stats.duration(s.beforeMs), fontSize = 18.sp, color = C.Muted, modifier = Modifier.padding(bottom = 2.dp))
             Text("→", fontSize = 18.sp, color = C.Muted, modifier = Modifier.padding(bottom = 2.dp))
@@ -293,11 +300,11 @@ private fun SinceInstallCard(s: SinceInstall) {
                 ChangeText(a.change)
             }
         }
-        Text("Önceki ${s.beforeDays} gün ile sonraki ${s.afterDays} gün karşılaştırıldı.", fontSize = 12.sp, color = C.Muted)
+        Text(tr(R.string.compares_the_days_before_with_the, s.beforeDays, s.afterDays), fontSize = 12.sp, color = C.Muted)
     }
 }
 
-private fun dur(ms: Long) = Stats.duration(ms).ifEmpty { "0 dk" }
+private fun dur(ms: Long) = Stats.duration(ms).ifEmpty { tr(R.string.n_0_min) }
 
 @Composable
 private fun Bars(bars: List<Bar>, height: Int, color: (Bar) -> Color) {
@@ -306,7 +313,7 @@ private fun Bars(bars: List<Bar>, height: Int, color: (Bar) -> Color) {
         Row(Modifier.fillMaxWidth().height(height.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             bars.forEach { b ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    Text(if (b.ms > 0) shortDur(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
+                    Text(if (b.ms > 0) Stats.shortDuration(b.ms) else "–", fontSize = 10.sp, color = C.Muted, maxLines = 1)
                     Spacer(Modifier.height(4.dp))
                     Box(
                         Modifier.width(26.dp).height(((height - 32) * b.ms.toFloat() / max).coerceAtLeast(3f).dp)
@@ -323,11 +330,6 @@ private fun Bars(bars: List<Bar>, height: Int, color: (Bar) -> Color) {
     }
 }
 
-private fun shortDur(ms: Long): String {
-    val m = ms / 60_000
-    return if (m >= 60) "%.1f".format(m / 60.0).replace('.', ',') + "s" else "${m}d"
-}
-
 @Composable
 private fun HourlyCard(r: StatsReport) {
     OdakCard {
@@ -336,9 +338,9 @@ private fun HourlyCard(r: StatsReport) {
                 Icon(Icons.AutoMirrored.Outlined.TrendingUp, null, tint = C.Amber, modifier = Modifier.size(20.dp))
             }
             Column {
-                Text("En yoğun saat", fontSize = 12.sp, color = C.Muted)
-                Text("%02d:00 – %02d:00 · ".format(r.peakHour, (r.peakHour + 1) % 24) +
-                    (if (r.period == Period.DAY) "" else "ortalama ") + Stats.duration(r.hourly[r.peakHour]).ifEmpty { "0 dk" },
+                Text(tr(R.string.busiest_hour), fontSize = 12.sp, color = C.Muted)
+                Text("${Stats.hour(r.peakHour)} – ${Stats.hour(r.peakHour + 1)} · " +
+                    (if (r.period == Period.DAY) "" else tr(R.string.avg)) + Stats.duration(r.hourly[r.peakHour]).ifEmpty { tr(R.string.n_0_min) },
                     fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -362,7 +364,7 @@ private fun HourlyCard(r: StatsReport) {
                     Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(C.Surface2).padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Text(p.label, fontSize = 11.sp, color = C.Muted)
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(Stats.duration(p.ms).ifEmpty { "0 dk" }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(Stats.duration(p.ms).ifEmpty { tr(R.string.n_0_min) }, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             ChangeText(p.change)
                         }
                     }
@@ -399,12 +401,12 @@ private fun HeatCard(r: StatsReport) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val peak = r.heatPeak
             Text(
-                if (peak != null) "En yoğun: ${Stats.DAY_LONG[peak.first]} %02d:00 · son 4 hafta".format(peak.second * 3) else "Henüz veri yok",
+                if (peak != null) tr(R.string.busiest_last_4_weeks, Stats.DAY_LONG[peak.first], Stats.hour(peak.second * 3)) else tr(R.string.no_data_yet),
                 fontSize = 12.sp, color = C.Muted, modifier = Modifier.weight(1f),
             )
-            Text("az", fontSize = 11.sp, color = C.Muted)
+            Text(tr(R.string.less), fontSize = 11.sp, color = C.Muted)
             C.Heat.forEach { Box(Modifier.padding(start = 3.dp).size(12.dp).clip(RoundedCornerShape(3.dp)).background(it)) }
-            Text(" çok", fontSize = 11.sp, color = C.Muted)
+            Text(tr(R.string.more), fontSize = 11.sp, color = C.Muted)
         }
     }
 }

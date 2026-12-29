@@ -435,8 +435,8 @@
     <string name="start_2">Başlat</string>
     <string name="screen_time">Ekran süresi</string>
     <string name="usage_access_is_needed">Kullanım erişimi izni gerekli</string>
-    <string name="less_than_yesterday">dünden %%%1$s az</string>
-    <string name="more_than_yesterday">dünden %%%1$s fazla</string>
+    <string name="less_than_yesterday">dünün bu saatine göre %%%1$s az</string>
+    <string name="more_than_yesterday">dünün bu saatine göre %%%1$s fazla</string>
     <string name="min_3">%1$s / %2$s dk</string>
     <string name="opens_2">%1$s / %2$s açılış</string>
     <string name="tomorrow">yarın %1$s</string>
@@ -458,6 +458,6 @@
     <string name="n_5_minutes_more">5 dakika artır</string>
     <string name="ends_at">Bitiş: %1$s</string>
     <string name="strict_mode_is_on_this_session">Sıkı mod açık: bu oturum süresi dolana kadar kilitli kalır.</string>
-    <string name="yesterday_label">Dün</string>
+    <string name="yesterday_label">Dün bu saatte</string>
     <string name="none_yet">henüz yok</string>
 </resources>

@@ -94,14 +94,14 @@ fun grow(): Float {
 @Composable
 fun CompareBars(
     before: Long, now: Long, beforeText: String, nowText: String, color: Color,
-    beforeLabel: String = tr(R.string.before), nowLabel: String = tr(R.string.now),
+    beforeLabel: String = tr(R.string.before), nowLabel: String = tr(R.string.now), labelWidth: Dp = 56.dp,
 ) {
     val max = maxOf(before, now, 1)
     val g = grow()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(Triple(beforeLabel, before to beforeText, false), Triple(nowLabel, now to nowText, true)).forEach { (label, v, current) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(label, fontSize = 12.sp, color = C.Muted, maxLines = 1, softWrap = false, modifier = Modifier.width(56.dp))
+                Text(label, fontSize = 12.sp, color = C.Muted, maxLines = 1, softWrap = false, modifier = Modifier.width(labelWidth))
                 Box(Modifier.weight(1f)) {
                     Box(Modifier.fillMaxWidth((v.first.toFloat() / max * g).coerceAtLeast(0.03f)).height(10.dp).clip(CircleShape).background(
                         if (current) barBrush(color) else barBrush(C.Muted.copy(alpha = 0.5f))))

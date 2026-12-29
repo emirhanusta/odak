@@ -240,7 +240,7 @@ private fun UsageCard(usage: TodayUsage?, onStats: () -> Unit) {
             }
         }
         if (usage.change != null) CompareBars(usage.yesterdayMs, usage.day.total, Stats.duration(usage.yesterdayMs), total, changeColor(usage.change),
-            tr(R.string.yesterday_label), tr(R.string.today))
+            tr(R.string.yesterday_label), tr(R.string.today), labelWidth = 98.dp)
         usage.day.apps.entries.filter { it.value.ms >= 60_000 }.sortedByDescending { it.value.ms }.take(3).forEach { (pkg, d) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppIcon(pkg, 24.dp)

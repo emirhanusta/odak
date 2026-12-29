@@ -436,8 +436,8 @@
     <string name="start_2">Start</string>
     <string name="screen_time">Screen time</string>
     <string name="usage_access_is_needed">Usage access is needed</string>
-    <string name="less_than_yesterday">%1$s%% less than yesterday</string>
-    <string name="more_than_yesterday">%1$s%% more than yesterday</string>
+    <string name="less_than_yesterday">%1$s%% less than this time yesterday</string>
+    <string name="more_than_yesterday">%1$s%% more than this time yesterday</string>
     <string name="min_3">%1$s / %2$s min</string>
     <string name="opens_2">%1$s / %2$s opens</string>
     <string name="tomorrow">tomorrow %1$s</string>
@@ -459,6 +459,6 @@
     <string name="n_5_minutes_more">5 minutes more</string>
     <string name="ends_at">Ends at %1$s</string>
     <string name="strict_mode_is_on_this_session">Strict mode is on: this session stays locked until it ends.</string>
-    <string name="yesterday_label">Yesterday</string>
+    <string name="yesterday_label">Yesterday by now</string>
     <string name="none_yet">none yet</string>
 </resources>

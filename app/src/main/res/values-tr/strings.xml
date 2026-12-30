@@ -453,7 +453,6 @@
     <string name="that_is_more_a_day">Günde %1$s daha fazla. Bir günlük limit koymak işe yarayabilir.</string>
     <string name="that_is_less_a_day">Günde %1$s daha az</string>
     <string name="custom_time">Özel süre</string>
-    <string name="custom_time_2">Özel süre · %1$s</string>
     <string name="n_5_minutes_less">5 dakika azalt</string>
     <string name="n_5_minutes_more">5 dakika artır</string>
     <string name="ends_at">Bitiş: %1$s</string>
@@ -519,7 +518,6 @@
     <string name="choose_a_time">Saati seç</string>
     <string name="starts_the_first_time_you_unlock">Uyuduktan sonra kilidi ilk açtığında başlar, günde bir kez. Odak bunu en az 3 saatlik aradan anlar.</string>
     <string name="how_long">Ne kadar sürsün?</string>
-    <string name="custom">Özel</string>
     <string name="between_which_hours">Hangi saatler arasında?</string>
     <string name="on_which_days">Hangi günler?</string>
     <string name="what_is_blocked">Neler kapanır?</string>

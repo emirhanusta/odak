@@ -454,7 +454,6 @@
     <string name="that_is_more_a_day">That is %1$s more a day. A daily limit might help.</string>
     <string name="that_is_less_a_day">That is %1$s less a day</string>
     <string name="custom_time">Custom time</string>
-    <string name="custom_time_2">Custom time · %1$s</string>
     <string name="n_5_minutes_less">5 minutes less</string>
     <string name="n_5_minutes_more">5 minutes more</string>
     <string name="ends_at">Ends at %1$s</string>
@@ -520,7 +519,6 @@
     <string name="choose_a_time">Choose a time</string>
     <string name="starts_the_first_time_you_unlock">Starts the first time you unlock the phone after sleeping, once a day. Odak notices it from a pause of at least 3 hours.</string>
     <string name="how_long">How long?</string>
-    <string name="custom">Custom</string>
     <string name="between_which_hours">Between which hours?</string>
     <string name="on_which_days">On which days?</string>
     <string name="what_is_blocked">What is blocked?</string>

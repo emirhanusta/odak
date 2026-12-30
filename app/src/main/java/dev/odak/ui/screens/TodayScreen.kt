@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WbTwilight
@@ -236,7 +237,7 @@ private fun protection(state: OdakState, now: Long): Pair<String, String> {
     }
 }
 
-private val FOCUS_PRESETS = listOf(25, 45, 60, 90)
+private val FOCUS_PRESETS = listOf(25, 45, 60)
 
 @Composable
 private fun FocusCard(state: OdakState, now: Long, onFocus: () -> Unit) {
@@ -257,9 +258,8 @@ private fun FocusCard(state: OdakState, now: Long, onFocus: () -> Unit) {
         Text(tr(R.string.focus), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FOCUS_PRESETS.forEach { m -> DurationChip(Modifier.weight(1f), tr(R.string.min, m), minutes == m) { app.store.update { it.copy(focusMinutes = m) } } }
+            CustomChip(Modifier.weight(1f), minutes.takeIf { it !in FOCUS_PRESETS }) { picking = true }
         }
-        val custom = minutes !in FOCUS_PRESETS
-        DurationChip(Modifier.fillMaxWidth(), if (custom) tr(R.string.custom_time_2, Stats.duration(minutes * 60_000L)) else tr(R.string.custom_time), custom) { picking = true }
         PrimaryButton(tr(R.string.start_2), onClick = {
             app.actions.startFocus(minutes)
             onFocus()
@@ -335,6 +335,16 @@ internal fun DurationChip(modifier: Modifier, label: String, selected: Boolean, 
     ) {
         Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (selected) C.Mint else C.Text)
     }
+}
+
+/** Last in a row of lengths: a plus, or the length picked with it. */
+@Composable
+internal fun CustomChip(modifier: Modifier, minutes: Int?, onClick: () -> Unit) {
+    if (minutes != null) return DurationChip(modifier, Stats.duration(minutes * 60_000L), true, onClick)
+    Box(
+        modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(C.Surface2).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Outlined.Add, contentDescription = tr(R.string.custom_time), tint = C.Text, modifier = Modifier.size(20.dp)) }
 }
 
 internal fun dayAndClock(t: Long): String {

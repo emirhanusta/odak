@@ -183,7 +183,7 @@ class EnglishScreensTest : ScreenTestBase() {
         assertEquals(80 * 60_000L, s.focus!!.endAt - s.focus!!.startAt)
         app.store.update { it.copy(focus = null) }
     }
-    @Test fun customTimeStays() { render("today-custom", sample.copy(focusMinutes = 80)) { TodayScreen(it, false, {}, {}, {}, {}, {}) }; rule.onNodeWithText("Custom time · 1h 20m").assertIsDisplayed() }
+    @Test fun customTimeStays() { render("today-custom", sample.copy(focusMinutes = 80)) { TodayScreen(it, false, {}, {}, {}, {}, {}) }; rule.onNodeWithText("1h 20m").performClick(); rule.mainClock.advanceTimeBy(500); rule.onNodeWithText("Custom time").assertExists() }
     @Test fun insightsTop() { render("insights-day", sample, { tap("Day"); tap("Insights") }) { StatsScreen(it) { _, _ -> } }; assertEnglish() }
     @Test fun appList() { render("app-list", sample) { AppListScreen(it, false) {} }; assertEnglish() }
     /** The limit panel, opened from the bottom over the list as in the app. */

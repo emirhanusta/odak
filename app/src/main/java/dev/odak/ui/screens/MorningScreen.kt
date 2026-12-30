@@ -68,8 +68,7 @@ fun MorningScreen(state: OdakState, onBack: () -> Unit, onApps: () -> Unit) {
         SectionTitle(tr(R.string.how_long), color = C.Amber)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PRESETS.forEach { n -> DurationChip(Modifier.weight(1f), tr(R.string.min, n), m.minutes == n) { change { it.copy(minutes = n) } } }
-            val other = m.minutes !in PRESETS
-            DurationChip(Modifier.weight(1f), if (other) tr(R.string.min, m.minutes) else tr(R.string.custom), other) { custom = true }
+            CustomChip(Modifier.weight(1f), m.minutes.takeIf { it !in PRESETS }) { custom = true }
         }
 
         SectionTitle(tr(R.string.between_which_hours), color = C.Amber)

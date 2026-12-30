@@ -531,4 +531,5 @@
     <string name="start_the_day_without_a_screen">Güne ekransız başla. Akış seni bekler.</string>
     <string name="end_it_for_this_morning">Bu sabahlık bitir (30 sn bekleme)</string>
     <string name="strict_mode_is_on_the_morning">Sıkı mod açık: sabah odağı süresi dolana kadar sürer.</string>
+    <string name="custom">Özel</string>
 </resources>

@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WbTwilight
@@ -337,15 +336,10 @@ internal fun DurationChip(modifier: Modifier, label: String, selected: Boolean, 
     }
 }
 
-/** Last in a row of lengths: a plus, or the length picked with it. */
+/** Last in a row of lengths: "Custom", or the length picked with it. */
 @Composable
-internal fun CustomChip(modifier: Modifier, minutes: Int?, onClick: () -> Unit) {
-    if (minutes != null) return DurationChip(modifier, Stats.duration(minutes * 60_000L), true, onClick)
-    Box(
-        modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(C.Surface2).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Outlined.Add, contentDescription = tr(R.string.custom_time), tint = C.Text, modifier = Modifier.size(20.dp)) }
-}
+internal fun CustomChip(modifier: Modifier, minutes: Int?, onClick: () -> Unit) =
+    DurationChip(modifier, minutes?.let { Stats.duration(it * 60_000L) } ?: tr(R.string.custom), minutes != null, onClick)
 
 internal fun dayAndClock(t: Long): String {
     val z = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault())

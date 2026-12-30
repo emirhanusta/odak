@@ -532,4 +532,5 @@
     <string name="start_the_day_without_a_screen">Start the day without a screen. The feed can wait.</string>
     <string name="end_it_for_this_morning">End it for this morning (30 s wait)</string>
     <string name="strict_mode_is_on_the_morning">Strict mode is on: the morning focus stays until it ends.</string>
+    <string name="custom">Custom</string>
 </resources>

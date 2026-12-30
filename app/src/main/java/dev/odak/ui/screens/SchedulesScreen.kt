@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,24 +51,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
+import dev.odak.core.Morning
+import dev.odak.core.Permissions
 import dev.odak.core.Rules
 import dev.odak.core.Stats
 import dev.odak.data.OdakState
 import dev.odak.data.Schedule
 import dev.odak.ui.OdakCard
 import dev.odak.ui.OdakSwitch
+import dev.odak.ui.ListCard
+import dev.odak.ui.ListRow
 import dev.odak.ui.SecondaryButton
+import dev.odak.ui.SectionTitle
 import dev.odak.ui.SubHeader
 import dev.odak.ui.lockedToast
 import dev.odak.ui.theme.C
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
-fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
+fun SchedulesScreen(state: OdakState, onMorning: () -> Unit = {}, onBack: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     var editing by remember { mutableStateOf<Schedule?>(null) }
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(30_000); value = System.currentTimeMillis() } }
+    // Reading two weeks of events is slow, so it runs in the background.
+    val bedtime by produceState<Int?>(null) {
+        value = withContext(Dispatchers.IO) {
+            val t = System.currentTimeMillis()
+            if (Permissions.usageAccess(context)) Morning.usualBedtime(app.usage.read(t - 14 * 86_400_000L, t).sessions) else null
+        }
+    }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -80,6 +95,17 @@ fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
         }
         Text(tr(R.string.the_during_focus_list_is_also), fontSize = 13.sp, color = C.Muted)
 
+        SectionTitle(tr(R.string.by_your_day), color = C.Amber)
+        MorningRow(state, now, onMorning)
+        bedtime?.let { usual ->
+            val start = Morning.bedtimeStart(usual)
+            if (!Morning.nightCovered(state, start)) {
+                val suggestion = Schedule(name = tr(R.string.before_bed), startMin = start, endMin = Morning.BEDTIME_END, days = 0b1111111)
+                BedtimeCard(usual, start, onAccept = { app.actions.saveSchedule(suggestion) }, onEdit = { editing = suggestion })
+            }
+        }
+
+        SectionTitle(tr(R.string.at_set_times), color = C.Lilac)
         if (state.schedules.isEmpty()) {
             OdakCard {
                 Text(tr(R.string.no_schedules_yet), fontWeight = FontWeight.SemiBold)
@@ -117,7 +143,47 @@ fun SchedulesScreen(state: OdakState, onBack: () -> Unit) {
 }
 
 @Composable
-private fun DaysRow(days: Int, enabled: Boolean, onToggle: ((Int) -> Unit)? = null) {
+private fun MorningRow(state: OdakState, now: Long, onClick: () -> Unit) {
+    val app = OdakApp.instance
+    val context = LocalContext.current
+    val m = state.morning
+    val until = Morning.activeUntil(state, now)
+    ListCard {
+        ListRow(
+            tr(R.string.morning_focus),
+            if (until != null) tr(R.string.running_until, dayAndClock(until)) else tr(R.string.min_after_you_wake_up, m.minutes),
+            textColor = if (until != null) C.Amber else C.Muted,
+            leading = { IconTile(Icons.Outlined.WbTwilight, if (m.enabled) C.Amber else C.Muted) },
+            onClick = onClick,
+            trailing = { OdakSwitch(m.enabled, { on ->
+                if (!app.actions.updateMorning { it.copy(enabled = on) }) context.lockedToast(tr(R.string.turning_off_a_schedule))
+                // With an empty list it would block nothing; the page shows what to add.
+                else if (on && state.focusListEmpty) onClick()
+            }) },
+        )
+    }
+}
+
+/** Odak cannot see that the user is about to sleep, so it suggests a fixed time learned from the last nights. */
+@Composable
+private fun BedtimeCard(usual: Int, start: Int, onAccept: () -> Unit, onEdit: () -> Unit) {
+    TintedCard(C.Lilac) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconTile(Icons.Outlined.Bedtime, C.Lilac)
+            Column(Modifier.weight(1f)) {
+                Text(tr(R.string.before_bed), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr(R.string.you_usually_put_the_phone_down, Stats.clock(usual / 10 * 10)), fontSize = 13.sp, lineHeight = 18.sp, color = C.Text2)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DurationChip(Modifier.weight(1f), tr(R.string.start_at, Stats.clock(start)), true, onAccept)
+            DurationChip(Modifier.weight(1f), tr(R.string.choose_a_time), false, onEdit)
+        }
+    }
+}
+
+@Composable
+internal fun DaysRow(days: Int, enabled: Boolean, onToggle: ((Int) -> Unit)? = null) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Stats.DAY_SHORT.forEachIndexed { i, label ->
             val on = days and (1 shl i) != 0
@@ -134,7 +200,6 @@ private fun DaysRow(days: Int, enabled: Boolean, onToggle: ((Int) -> Unit)? = nu
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScheduleEditor(initial: Schedule, isNew: Boolean, onDismiss: () -> Unit) {
     val app = OdakApp.instance
@@ -177,29 +242,31 @@ private fun ScheduleEditor(initial: Schedule, isNew: Boolean, onDismiss: () -> U
     )
 
     picking?.let { isStart ->
-        val v = if (isStart) start else end
-        val tp = rememberTimePickerState(v / 60, v % 60, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { picking = null },
-            containerColor = C.Surface,
-            text = {
-                TimePicker(tp, colors = TimePickerDefaults.colors(
-                    clockDialColor = C.Surface2, selectorColor = C.Mint, timeSelectorSelectedContainerColor = C.MintDark,
-                    timeSelectorSelectedContentColor = C.Mint, timeSelectorUnselectedContainerColor = C.Surface2))
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val m = tp.hour * 60 + tp.minute
-                    if (isStart) start = m else end = m
-                    picking = null
-                }) { Text(tr(R.string.ok), color = C.Mint) }
-            },
-        )
+        TimeDialog(if (isStart) start else end, onDismiss = { picking = null }) { m ->
+            if (isStart) start = m else end = m
+            picking = null
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeBox(label: String, min: Int, modifier: Modifier, onClick: () -> Unit) {
+internal fun TimeDialog(minute: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val tp = rememberTimePickerState(minute / 60, minute % 60, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = C.Surface,
+        text = {
+            TimePicker(tp, colors = TimePickerDefaults.colors(
+                clockDialColor = C.Surface2, selectorColor = C.Mint, timeSelectorSelectedContainerColor = C.MintDark,
+                timeSelectorSelectedContentColor = C.Mint, timeSelectorUnselectedContainerColor = C.Surface2))
+        },
+        confirmButton = { TextButton(onClick = { onPick(tp.hour * 60 + tp.minute) }) { Text(tr(R.string.ok), color = C.Mint) } },
+    )
+}
+
+@Composable
+internal fun TimeBox(label: String, min: Int, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier.clip(RoundedCornerShape(12.dp)).background(C.Surface2).clickable(onClick = onClick).padding(12.dp),
     ) {

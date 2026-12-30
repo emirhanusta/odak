@@ -72,6 +72,20 @@ data class SmartBreaks(
     fun watches(pkg: String): Boolean = enabled && pkg in apps
 }
 
+/** A focus that starts by itself when the phone is used for the first time after sleep. */
+data class MorningFocus(
+    val enabled: Boolean = false,
+    val minutes: Int = 15,
+    val fromMin: Int = 5 * 60,
+    val toMin: Int = 12 * 60,
+    val days: Int = 0b0011111,
+    /** The last one; it starts at most once a day. */
+    val startedAt: Long = 0,
+    val endAt: Long = 0,
+    /** The last moment the phone was in use, kept so that a restart during the night does not lose it. */
+    val lastUseAt: Long = 0,
+)
+
 data class OdakState(
     val blockedApps: Set<String> = emptySet(),
     val blockedSites: List<String> = emptyList(),
@@ -108,13 +122,17 @@ data class OdakState(
     /** The last length picked for a focus session, in minutes. */
     val focusMinutes: Int = 45,
     val breaks: SmartBreaks = SmartBreaks(),
+    val morning: MorningFocus = MorningFocus(),
 ) {
     val messageText: String get() = message.ifBlank { tr(R.string.take_a_breath_why_did_you) }
+
+    /** Is there anything that a focus session or a schedule would block? */
+    val focusListEmpty: Boolean get() = focusApps.isEmpty() && focusSites.isEmpty() && focusShorts.isEmpty()
 
     fun appAlwaysBlocked(pkg: String): Boolean = pkg in blockedApps && pkg !in focusApps
 }
 
-enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_HOURLY, BREAK }
+enum class BlockKind { FOCUS, SCHEDULE, ALWAYS, LIMIT_TIME, LIMIT_OPENS, LIMIT_HOURLY, BREAK, MORNING }
 
 data class BlockReason(
     val kind: BlockKind,
@@ -130,6 +148,7 @@ data class BlockReason(
         BlockKind.LIMIT_TIME -> tr(R.string.daily_limit_of_min_reached, limit)
         BlockKind.LIMIT_OPENS -> trn(R.plurals.daily_limit_of_opens_reached, limit)
         BlockKind.BREAK -> tr(R.string.smart_breaks)
+        BlockKind.MORNING -> tr(R.string.morning_focus)
         BlockKind.LIMIT_HOURLY -> trn(R.plurals.hourly_limit_of_opens_reached, limit)
     }
 }

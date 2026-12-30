@@ -25,7 +25,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.odak.OdakApp
 import dev.odak.core.Breaks
+import dev.odak.core.Morning
 import dev.odak.core.Permissions
 import dev.odak.data.BreakRecord
 import dev.odak.core.Rules
@@ -83,6 +86,7 @@ fun TodayScreen(
     onStats: () -> Unit,
     onBlocks: () -> Unit,
     onBreaks: () -> Unit = {},
+    onSchedules: () -> Unit = {},
 ) {
     val app = OdakApp.instance
     val context = LocalContext.current
@@ -144,6 +148,7 @@ fun TodayScreen(
 
         Breaks.allActive(state, now).forEach { BreakCard(it, now, onBreaks) }
         FocusCard(state, now, onFocus)
+        SchedulesRow(state, now, onSchedules)
         UsageCard(usage, onStats)
 
         // How much is left in apps with a limit. A limit has no effect on an app that is always blocked.
@@ -158,6 +163,31 @@ fun TodayScreen(
         Spacer(Modifier.height(8.dp))
     }
     ruleFor?.let { AppRuleSheet(it, state) { ruleFor = null } }
+}
+
+/** The way to the schedules: what is running now, or what comes next. */
+@Composable
+private fun SchedulesRow(state: OdakState, now: Long, onClick: () -> Unit) {
+    val morning = Morning.activeUntil(state, now)
+    val running = Rules.activeSchedules(state, now).maxByOrNull { it.second }
+    val text = when {
+        morning != null -> tr(R.string.morning_focus) + " · " + tr(R.string.running_until, dayAndClock(morning))
+        running != null -> running.first.name + " · " + tr(R.string.running_until, dayAndClock(running.second))
+        else -> Rules.nextSchedule(state, now)?.let { tr(R.string.next, it.first.name, dayAndClock(it.second)) }
+            ?: tr(if (state.morning.enabled) R.string.morning_focus_is_on else R.string.blocks_that_start_by_themselves)
+    }
+    val color = when { morning != null -> C.Amber; running != null -> C.Mint; else -> null }
+    TintedCard(color, onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            IconTile(if (morning != null) Icons.Outlined.WbTwilight else Icons.Outlined.CalendarMonth, color ?: C.Lilac)
+            Column(Modifier.weight(1f)) {
+                Text(tr(R.string.schedules), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(text, fontSize = 13.sp, color = C.Text2)
+            }
+            if (morning != null) Text(Stats.countdown(morning - now), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = C.Amber)
+            else Text("›", fontSize = 20.sp, color = C.Muted)
+        }
+    }
 }
 
 /** A break that is going on; it leaves the page when the break ends. */
@@ -200,7 +230,7 @@ private fun protection(state: OdakState, now: Long): Pair<String, String> {
     return when {
         counts.isNotEmpty() -> tr(R.string.blocks_are_on) to counts
         else -> {
-            val next = state.schedules.filter { it.enabled }.mapNotNull { sc -> Rules.scheduleNextStart(sc, now)?.let { sc to it } }.minByOrNull { it.second }
+            val next = Rules.nextSchedule(state, now)
             WAITING to (next?.let { tr(R.string.next, it.first.name, dayAndClock(it.second)) } ?: tr(R.string.they_apply_when_you_start_a))
         }
     }
@@ -298,7 +328,7 @@ private fun LimitProgress(l: AppLimit, day: DaySummary, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DurationChip(modifier: Modifier, label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun DurationChip(modifier: Modifier, label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).background(if (selected) C.MintDark else C.Surface2).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

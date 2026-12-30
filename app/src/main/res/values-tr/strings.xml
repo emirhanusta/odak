@@ -506,4 +506,31 @@
         <item quantity="one">Bu ay %1$s mola verdin</item>
         <item quantity="other">Bu ay %1$s mola verdin</item>
     </plurals>
+    <string name="morning_focus">Sabah odağı</string>
+    <string name="morning_focus_is_on">Sabah odağı açık</string>
+    <string name="blocks_that_start_by_themselves">Kendiliğinden başlayan engeller</string>
+    <string name="running_until">bitiş %1$s</string>
+    <string name="by_your_day">Güne göre</string>
+    <string name="at_set_times">Saate göre</string>
+    <string name="min_after_you_wake_up">Uyanınca %1$s dk</string>
+    <string name="before_bed">Yatmadan önce</string>
+    <string name="you_usually_put_the_phone_down">Telefonu genelde %1$s civarında bırakıyorsun. Liste biraz önce kapansın mı?</string>
+    <string name="start_at">%1$s başlasın</string>
+    <string name="choose_a_time">Saati seç</string>
+    <string name="starts_the_first_time_you_unlock">Uyuduktan sonra kilidi ilk açtığında başlar, günde bir kez. Odak bunu en az 3 saatlik aradan anlar.</string>
+    <string name="how_long">Ne kadar sürsün?</string>
+    <string name="custom">Özel</string>
+    <string name="between_which_hours">Hangi saatler arasında?</string>
+    <string name="on_which_days">Hangi günler?</string>
+    <string name="what_is_blocked">Neler kapanır?</string>
+    <string name="your_during_focus_list">“Odak sırasında” listen</string>
+    <string name="the_list_is_empty_nothing_will">Liste boş, hiçbir şey engellenmez. Uygulama eklemek için dokun.</string>
+    <string name="everything_else_stays_open">Diğer her şey açık kalır.</string>
+    <string name="the_end_must_be_after_the">Bitiş başlangıçtan sonra olmalı</string>
+    <string name="good_morning">Günaydın</string>
+    <string name="app_opens_at">%1$s açılış saati: %2$s</string>
+    <string name="the_morning_focus_is_over">Sabah odağı bitti</string>
+    <string name="start_the_day_without_a_screen">Güne ekransız başla. Akış seni bekler.</string>
+    <string name="end_it_for_this_morning">Bu sabahlık bitir (30 sn bekleme)</string>
+    <string name="strict_mode_is_on_the_morning">Sıkı mod açık: sabah odağı süresi dolana kadar sürer.</string>
 </resources>

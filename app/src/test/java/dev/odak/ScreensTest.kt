@@ -107,6 +107,7 @@ class ScreensTest : ScreenTestBase() {
     @Test fun appList() = render("app-list", full) { AppListScreen(it, false) {} }
     @Test fun appRule() = render("app-rule", full) { AppRuleEditor(x, it) {} }
     @Test fun schedules() = render("schedules", full) { SchedulesScreen(it) {} }
+    @Test fun morning() = render("morning", full.copy(morning = dev.odak.data.MorningFocus(true))) { dev.odak.ui.screens.MorningScreen(it, {}, {}) }
     @Test fun stats() = render("stats", full) { StatsScreen(it) { _, _ -> } }
     @Test fun appDetail() = render("app-detail", full) { AppDetailScreen(x, it, Period.WEEK) {} }
     @Test fun settings() = render("settings", full) { SettingsScreen(it, 0, false, {}, {}, {}, {}) }
@@ -130,6 +131,12 @@ class ScreensTest : ScreenTestBase() {
     /** "Attention" shows only increases, "Going well" only improvements, "Good to know" only information. */
     @Test fun insightsCanBeFiltered() {
         fun tap(t: String) { rule.onNodeWithText(t, substring = true).performClick(); rule.mainClock.advanceTimeBy(300) }
+        // The sample use depends on the hour of the test; two long nights make sure the night use went up.
+        val usm = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.usage.UsageStatsManager::class.java))
+        for (day in 1L..2L) for (step in 0L..35L) {
+            val at = java.time.LocalDate.now().minusDays(day).atStartOfDay().plusMinutes(step * 10).atZone(java.time.ZoneId.systemDefault())
+            usm.addEvent("com.duolingo", at.toInstant().toEpochMilli(), android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED)
+        }
         render("stats-insights-filter", full, { tap("Analizler"); tap("Dikkat ") }) { StatsScreen(it) { _, _ -> } }
         rule.onNodeWithText("Gece kullanımın", substring = true).assertExists()
         rule.onNodeWithText("En yoğun saatin", substring = true).assertDoesNotExist()

@@ -507,4 +507,31 @@
         <item quantity="one">You took %1$s break this month</item>
         <item quantity="other">You took %1$s breaks this month</item>
     </plurals>
+    <string name="morning_focus">Morning focus</string>
+    <string name="morning_focus_is_on">Morning focus is on</string>
+    <string name="blocks_that_start_by_themselves">Blocks that start by themselves</string>
+    <string name="running_until">until %1$s</string>
+    <string name="by_your_day">Around your sleep</string>
+    <string name="at_set_times">At set times</string>
+    <string name="min_after_you_wake_up">%1$s min after you wake up</string>
+    <string name="before_bed">Before bed</string>
+    <string name="you_usually_put_the_phone_down">You usually put the phone down around %1$s. Block the list a little earlier?</string>
+    <string name="start_at">Start at %1$s</string>
+    <string name="choose_a_time">Choose a time</string>
+    <string name="starts_the_first_time_you_unlock">Starts the first time you unlock the phone after sleeping, once a day. Odak notices it from a pause of at least 3 hours.</string>
+    <string name="how_long">How long?</string>
+    <string name="custom">Custom</string>
+    <string name="between_which_hours">Between which hours?</string>
+    <string name="on_which_days">On which days?</string>
+    <string name="what_is_blocked">What is blocked?</string>
+    <string name="your_during_focus_list">Your “During focus” list</string>
+    <string name="the_list_is_empty_nothing_will">The list is empty, so nothing will be blocked. Tap to add apps.</string>
+    <string name="everything_else_stays_open">Everything else stays open.</string>
+    <string name="the_end_must_be_after_the">The end must be after the start</string>
+    <string name="good_morning">Good morning</string>
+    <string name="app_opens_at">%1$s opens at %2$s</string>
+    <string name="the_morning_focus_is_over">The morning focus is over</string>
+    <string name="start_the_day_without_a_screen">Start the day without a screen. The feed can wait.</string>
+    <string name="end_it_for_this_morning">End it for this morning (30 s wait)</string>
+    <string name="strict_mode_is_on_the_morning">Strict mode is on: the morning focus stays until it ends.</string>
 </resources>

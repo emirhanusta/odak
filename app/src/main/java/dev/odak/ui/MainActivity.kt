@@ -62,6 +62,7 @@ import dev.odak.ui.screens.BlocksScreen
 import dev.odak.ui.screens.BreakAppsScreen
 import dev.odak.ui.screens.BreaksScreen
 import dev.odak.ui.screens.FocusScreen
+import dev.odak.ui.screens.MorningScreen
 import dev.odak.ui.screens.SchedulesScreen
 import dev.odak.ui.screens.SettingsScreen
 import dev.odak.ui.screens.SetupScreen
@@ -80,7 +81,16 @@ enum class Tab(private val text: () -> String, val icon: ImageVector) {
     val label get() = text()
 }
 
-enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN, BREAKS, BREAK_APPS }
+enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN, BREAKS, BREAK_APPS, MORNING, MORNING_APPS;
+
+    /** The page the back button returns to; null for a tab. */
+    val parent: Sub? get() = when (this) {
+        BREAK_APPS -> BREAKS
+        MORNING -> SCHEDULES
+        MORNING_APPS -> MORNING
+        else -> null
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -137,7 +147,7 @@ internal fun Root() {
     val showSetup = sub == Sub.SETUP || !state.onboardingDone
 
     BackHandler(enabled = detail != null || sub != null || tab != Tab.TODAY) {
-        if (detail != null) detail = null else if (sub != null) sub = if (sub == Sub.BREAK_APPS) Sub.BREAKS else null else tab = Tab.TODAY
+        if (detail != null) detail = null else if (sub != null) sub = sub?.parent else tab = Tab.TODAY
     }
 
     Box(Modifier.fillMaxSize().background(C.Bg).safeDrawingPadding()) {
@@ -150,7 +160,9 @@ internal fun Root() {
             sub == Sub.FOCUS -> FocusScreen(state, onBack = { sub = null }, onStrict = { sub = Sub.STRICT })
             sub == Sub.STRICT -> StrictScreen(state, onBack = { sub = null })
             sub == Sub.APPS -> AppListScreen(state, appsForFocus) { sub = null }
-            sub == Sub.SCHEDULES -> SchedulesScreen(state) { sub = null }
+            sub == Sub.SCHEDULES -> SchedulesScreen(state, onMorning = { sub = Sub.MORNING }) { sub = null }
+            sub == Sub.MORNING -> MorningScreen(state, onBack = { sub = Sub.SCHEDULES }, onApps = { sub = Sub.MORNING_APPS })
+            sub == Sub.MORNING_APPS -> AppListScreen(state, true) { sub = Sub.MORNING }
             sub == Sub.BLOCK_SCREEN -> BlockScreenSettings(state) { sub = null }
             sub == Sub.BREAKS -> BreaksScreen(state, onBack = { sub = null }, onAdd = { sub = Sub.BREAK_APPS })
             sub == Sub.BREAK_APPS -> BreakAppsScreen(state) { sub = Sub.BREAKS }
@@ -167,6 +179,7 @@ internal fun Root() {
                                 onStats = { tab = Tab.STATS },
                                 onBlocks = { tab = Tab.BLOCKS },
                                 onBreaks = { sub = Sub.BREAKS },
+                                onSchedules = { sub = Sub.SCHEDULES },
                             )
                             Tab.BLOCKS -> BlocksScreen(state, requestVpn, onApps = { appsForFocus = it; sub = Sub.APPS }, onSchedules = { sub = Sub.SCHEDULES }, onBreaks = { sub = Sub.BREAKS })
                             Tab.STATS -> StatsScreen(state) { pkg, p -> detail = pkg to p }

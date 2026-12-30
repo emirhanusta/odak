@@ -121,7 +121,7 @@ private fun FocusHeader(state: OdakState, now: Long, onSchedules: () -> Unit) {
     ListHeader(
         Icons.Outlined.Schedule, if (until != null) C.Mint else null,
         if (until != null) tr(R.string.this_list_is_blocked_right_now, dayAndClock(until)) else tr(R.string.this_list_is_open_right_now),
-        tr(R.string.schedules) + ": " + if (on.isEmpty()) tr(R.string.none_yet) else on.joinToString(", ") { it.name },
+        tr(R.string.schedules) + ": " + (listOfNotNull(tr(R.string.morning_focus).takeIf { state.morning.enabled }) + on.map { it.name }).joinToString(", ").ifEmpty { tr(R.string.none_yet) },
         onSchedules,
     )
 }
@@ -145,7 +145,7 @@ private fun ListHeader(icon: ImageVector, color: Color?, title: String, text: St
 internal fun blockedLabel(state: OdakState, pkg: String, now: Long): String {
     if (state.appAlwaysBlocked(pkg)) return tr(R.string.always_blocked)
     val until = Rules.blockEndsAt(state, now)
-        ?: return if (state.schedules.any { it.enabled }) tr(R.string.open_now_blocked_during_focus_and) else tr(R.string.open_now_blocked_during_focus)
+        ?: return if (state.morning.enabled || state.schedules.any { it.enabled }) tr(R.string.open_now_blocked_during_focus_and) else tr(R.string.open_now_blocked_during_focus)
     return tr(R.string.blocked_now_until, dayAndClock(until))
 }
 

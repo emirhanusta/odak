@@ -2,9 +2,14 @@ package dev.odak.service
 
 import dev.odak.tr
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
@@ -47,10 +52,33 @@ class BlockerAccessibilityService : AccessibilityService() {
         override fun run() {
             app.actions.settleFocus()
             app.actions.completeUnlockIfReady()
+            noteUse()
             currentPkg?.let { checkApp(it, fromTick = true) }
             DnsVpnService.ensureRunning(this@BlockerAccessibilityService)
             saveFinishedDays()
             handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    /** The last moment the phone was in use; a long pause before the next use means the user slept. */
+    private var lastUseAt = 0L
+
+    /** The lock screen does not count as use: an alarm or a look at the clock must not end the pause. */
+    private fun inUse() = getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+    private fun noteUse() {
+        if (!inUse()) return
+        val now = System.currentTimeMillis()
+        val started = app.actions.startMorningIfDue(lastUseAt, now)
+        lastUseAt = now
+        // The app left open in the evening comes back with the unlock.
+        if (started) currentPkg?.let { checkApp(it, fromTick = false) }
+    }
+
+    private val screen = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_SCREEN_OFF) noteUse()
+            else if (app.store.current.morning.enabled) app.store.update { it.copy(morning = it.morning.copy(lastUseAt = lastUseAt)) }
         }
     }
 
@@ -84,12 +112,19 @@ class BlockerAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             android.util.Log.w("Odak", "could not start the foreground service", e)
         }
+        // If the phone is in use right now, nobody just woke up: Odak was only switched off for a while.
+        lastUseAt = if (inUse()) System.currentTimeMillis() else app.store.current.morning.lastUseAt
+        registerReceiver(screen, IntentFilter(Intent.ACTION_USER_PRESENT).apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }, RECEIVER_NOT_EXPORTED)
         handler.postDelayed(tick, TICK_MS)
     }
 
     override fun onDestroy() {
         running = false
         instance = null
+        runCatching { unregisterReceiver(screen) } // not registered if the service never connected
         feeds.stop()
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()

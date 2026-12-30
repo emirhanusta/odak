@@ -97,6 +97,11 @@ class Store(context: Context) {
                     JSONObject().put("pkg", it.pkg).put("start", it.startAt).put("end", it.endAt).put("ran", it.ranMin).put("usual", it.usualMin)
                 }))
             })
+            put("morning", JSONObject().apply {
+                val m = s.morning
+                put("enabled", m.enabled); put("minutes", m.minutes); put("from", m.fromMin); put("to", m.toMin); put("days", m.days)
+                put("started", m.startedAt); put("end", m.endAt); put("lastUse", m.lastUseAt)
+            })
             put("message", s.message)
             put("attempts", JSONObject().apply {
                 s.attempts.forEach { (day, m) -> put(day, JSONObject(m.mapValues { it.value })) }
@@ -167,6 +172,10 @@ class Store(context: Context) {
                         },
                     )
                 } ?: SmartBreaks(),
+                morning = o.optJSONObject("morning")?.let { m ->
+                    MorningFocus(m.optBoolean("enabled"), m.optInt("minutes", 15), m.optInt("from", 300), m.optInt("to", 720), m.optInt("days", 31),
+                        m.optLong("started"), m.optLong("end"), m.optLong("lastUse"))
+                } ?: MorningFocus(),
                 message = o.optString("message").takeIf { it != OLD_DEFAULT_MESSAGE }.orEmpty(),
                 attempts = o.optJSONObject("attempts")?.let { a ->
                     a.keys().asSequence().associateWith { day ->

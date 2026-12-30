@@ -41,6 +41,7 @@ import dev.odak.core.Period
 import dev.odak.core.ShortForm
 import dev.odak.data.AppLimit
 import dev.odak.data.FocusSession
+import dev.odak.data.MorningFocus
 import dev.odak.data.OdakState
 import dev.odak.data.Schedule
 import dev.odak.data.StrictConfig
@@ -54,6 +55,8 @@ import dev.odak.ui.screens.BlocksScreen
 import dev.odak.ui.screens.BreakAppsScreen
 import dev.odak.ui.screens.BreaksScreen
 import dev.odak.ui.screens.FocusScreen
+import dev.odak.ui.MorningBlockScreen
+import dev.odak.ui.screens.MorningScreen
 import dev.odak.ui.screens.SchedulesScreen
 import dev.odak.ui.screens.SettingsScreen
 import dev.odak.ui.screens.SetupScreen
@@ -61,6 +64,7 @@ import dev.odak.ui.screens.StatsScreen
 import dev.odak.ui.screens.StrictScreen
 import dev.odak.ui.screens.TodayScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -190,6 +194,39 @@ class EnglishScreensTest : ScreenTestBase() {
         }
     }
     @Test fun schedules() { render("schedules", sample) { SchedulesScreen(it) {} }; assertEnglish() }
+    /** The sample nights end around 23:00; without a schedule over the night a time before that is suggested. */
+    @Test fun schedulesWithSuggestion() {
+        render("schedules-suggestion", sample.copy(focusApps = setOf(x), morning = MorningFocus(true), schedules = sample.schedules.filter { it.startMin < it.endMin })) { SchedulesScreen(it) {} }
+        assertEnglish()
+        val start = rule.onNodeWithText("Start at 2", substring = true)
+        start.performClick()
+        rule.mainClock.advanceTimeBy(500)
+        start.assertDoesNotExist()
+        val added = app.store.current.schedules.last()
+        assertEquals("Before bed" to 420, added.name to added.endMin)
+        assertTrue("${added.startMin}", added.startMin in 22 * 60..23 * 60)
+    }
+    @Test fun morning() { render("morning", sample.copy(focusApps = setOf(x, yt), focusSites = setOf("news.com"), morning = MorningFocus(true))) { MorningScreen(it, {}, {}) }; assertEnglish() }
+    @Test fun morningWithAnEmptyList() {
+        render("morning-empty", OdakState(morning = MorningFocus(true, minutes = 25))) { MorningScreen(it, {}, {}) }
+        assertEnglish()
+        rule.onNodeWithText("The list is empty, so nothing will be blocked. Tap to add apps.").assertExists()
+        rule.onNodeWithText("30 min").performClick()
+        assertEquals(30, app.store.current.morning.minutes)
+    }
+    private val inTheMorning get() = System.currentTimeMillis().let { sample.copy(schedules = emptyList(), morning = MorningFocus(true, startedAt = it - 140_000, endAt = it + 760_000)) }
+    @Test fun todayInTheMorning() { page("today-morning", Tab.TODAY, inTheMorning) { TodayScreen(it, false, {}, {}, {}, {}, {}) } }
+    @Test fun morningBlockScreen() {
+        val s = inTheMorning
+        render("morning-screen", s) { MorningBlockScreen(yt, s.morning.endAt, {}, {}, {}) }
+        assertEnglish()
+        rule.onNodeWithText("End it for this morning (30 s wait)").assertExists()
+    }
+    @Test fun morningBlockScreenInStrictMode() {
+        val s = inTheMorning.copy(strict = StrictConfig(enabled = true))
+        render("morning-strict", s) { MorningBlockScreen(yt, s.morning.endAt, {}, {}, {}) }
+        rule.onNodeWithText("End it for this morning (30 s wait)").assertDoesNotExist()
+    }
     @Test fun summary() { page("summary", Tab.STATS) { StatsScreen(it) { _, _ -> } } }
     @Test fun summaryApps() { page("summary-apps", Tab.STATS, act = { tap("Apps") }) { StatsScreen(it) { _, _ -> } } }
     @Test fun summaryHours() { page("summary-hours", Tab.STATS, act = { tap("Hours") }) { StatsScreen(it) { _, _ -> } } }

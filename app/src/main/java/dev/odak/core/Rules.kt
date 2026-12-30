@@ -6,6 +6,7 @@ import dev.odak.data.BreakRecord
 import dev.odak.data.EscapeMode
 import dev.odak.data.FocusRecord
 import dev.odak.data.FocusSession
+import dev.odak.data.MorningFocus
 import dev.odak.data.OdakState
 import dev.odak.data.Schedule
 import dev.odak.data.Store
@@ -67,9 +68,13 @@ object Rules {
     fun activeSchedules(s: OdakState, now: Long): List<Pair<Schedule, Long>> =
         s.schedules.mapNotNull { sc -> scheduleActiveUntil(sc, now)?.let { sc to it } }
 
-    /** Is a focus session or a schedule turning blocking on right now? */
+    /** The schedule that starts next, and when. */
+    fun nextSchedule(s: OdakState, now: Long): Pair<Schedule, Long>? =
+        s.schedules.mapNotNull { sc -> scheduleNextStart(sc, now)?.let { sc to it } }.minByOrNull { it.second }
+
+    /** Is a focus session, a schedule or the morning focus turning blocking on right now? */
     fun blockingActive(s: OdakState, now: Long): Boolean =
-        focusActive(s, now) || activeSchedules(s, now).isNotEmpty()
+        focusActive(s, now) || activeSchedules(s, now).isNotEmpty() || Morning.activeUntil(s, now) != null
 
     /** Is strict mode applying its locks right now? */
     fun strictLocked(s: OdakState, now: Long): Boolean =
@@ -81,7 +86,11 @@ object Rules {
             s.focus?.takeIf { now < it.endAt }?.let {
                 return BlockReason(BlockKind.FOCUS, it.endAt)
             }
-            activeSchedules(s, now).maxByOrNull { it.second }?.let { (sc, until) ->
+            val schedule = activeSchedules(s, now).maxByOrNull { it.second }
+            // An app that is always blocked does not open when the morning ends, so it keeps its own reason.
+            val morning = if (pkg in s.focusApps) Morning.activeUntil(s, now) else null
+            if (morning != null && morning > (schedule?.second ?: 0L)) return BlockReason(BlockKind.MORNING, morning)
+            schedule?.let { (sc, until) ->
                 return BlockReason(BlockKind.SCHEDULE, until, schedule = sc.name)
             }
             if (pkg !in s.focusApps) return BlockReason(BlockKind.ALWAYS, null)
@@ -135,6 +144,7 @@ object Rules {
         val times = buildList {
             s.focus?.takeIf { now < it.endAt }?.let { add(it.endAt) }
             activeSchedules(s, now).forEach { add(it.second) }
+            Morning.activeUntil(s, now)?.let { add(it) }
         }
         return times.maxOrNull()
     }
@@ -248,6 +258,28 @@ class Actions(private val store: Store) {
     fun deleteSchedule(id: String): Boolean {
         if (lockedRules()) return false
         store.update { st -> st.copy(schedules = st.schedules.filterNot { it.id == id }) }
+        return true
+    }
+
+    /** Changes the morning focus; while strict mode is locked it can only be turned on. */
+    fun updateMorning(transform: (MorningFocus) -> MorningFocus): Boolean {
+        if (s.morning.enabled && lockedRules()) return false
+        store.update { it.copy(morning = transform(it.morning)) }
+        return true
+    }
+
+    /** Starts the morning focus if the phone is used for the first time after sleep. */
+    fun startMorningIfDue(lastUseAt: Long, now: Long): Boolean {
+        val m = s.morning
+        if (!Morning.shouldStart(m, lastUseAt, now)) return false
+        store.update { it.copy(morning = m.copy(startedAt = now, endAt = now + m.minutes * 60_000L, lastUseAt = now)) }
+        return true
+    }
+
+    /** Ends the morning focus for today; returns false if strict mode has locked it. */
+    fun endMorning(): Boolean {
+        if (lockedSession()) return false
+        store.update { it.copy(morning = it.morning.copy(endAt = minOf(now, it.morning.endAt))) }
         return true
     }
 

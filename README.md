@@ -96,6 +96,20 @@ Odak learns how long you usually stay in an app. When you go well past that, it 
 </td>
 </tr>
 <tr>
+<td width="210"><img src="docs/screenshots/morning-screen.png" width="180" alt="Morning focus screen: good morning, a countdown and an app to open instead"></td>
+<td>
+
+### "I check my phone before I am out of bed"
+
+Today > **Schedules** > **Morning focus**.
+
+The first time you unlock the phone after sleeping, the *During focus* list stays blocked for 15 minutes. Everything else opens as usual. Choose the length, the hours and the days.
+
+For the evening, Odak works out when you usually put the phone down and suggests a schedule that starts a little earlier.
+
+</td>
+</tr>
+<tr>
 <td width="210"><img src="docs/screenshots/strict.png" width="180" alt="Strict mode: emergency unlock and what is locked"></td>
 <td>
 
@@ -123,7 +137,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 
 <p align="center">
   <img src="docs/screenshots/breaks.png" width="180" alt="Smart breaks: a preview of last week and the chosen apps">
-  <img src="docs/screenshots/schedules.png" width="180" alt="Schedules: Work hours, Study and Sleep">
+  <img src="docs/screenshots/schedules-suggestion.png" width="180" alt="Schedules: Morning focus, a suggested time before bed, Work hours and Study">
   <img src="docs/screenshots/summary-apps.png" width="180" alt="Time per app and per category">
   <img src="docs/screenshots/summary-hours.png" width="180" alt="Usage by hour and a weekly heat map">
   <img src="docs/screenshots/app-detail.png" width="180" alt="Details for a single app">
@@ -137,7 +151,7 @@ For emergencies, choose a 10-minute wait, typing out a long paragraph, or no way
 <tr><td width="58"><img src="docs/icons/limits.svg" width="42" alt=""></td><td><b>Limits</b><br>Minutes per day, opens per day, opens per hour</td></tr>
 <tr><td width="58"><img src="docs/icons/breaks.svg" width="42" alt=""></td><td><b>Smart breaks</b><br>A break of 10, 20 or 40 minutes when you stay in an app much longer than you usually do</td></tr>
 <tr><td width="58"><img src="docs/icons/sites.svg" width="42" alt=""></td><td><b>Sites and words</b><br>A DNS filter for every browser, plus an address bar check in Chrome, Brave, Edge, Firefox, Samsung Internet, Opera and DuckDuckGo</td></tr>
-<tr><td width="58"><img src="docs/icons/focus.svg" width="42" alt=""></td><td><b>Focus sessions and schedules</b><br>Sessions of 5 minutes to 5 hours, and blocks that start by themselves at set times</td></tr>
+<tr><td width="58"><img src="docs/icons/focus.svg" width="42" alt=""></td><td><b>Focus sessions and schedules</b><br>Sessions of 5 minutes to 5 hours, and blocks that start by themselves at set times or when you wake up</td></tr>
 <tr><td width="58"><img src="docs/icons/strict.svg" width="42" alt=""></td><td><b>Strict mode</b><br>Keeps you from ending a session, removing blocks or loosening limits while it runs</td></tr>
 <tr><td width="58"><img src="docs/icons/summary.svg" width="42" alt=""></td><td><b>Summary</b><br>Screen time, hours, habits, per-app details and insights</td></tr>
 </table>
@@ -155,7 +169,7 @@ Usage data, blocks and settings are stored only on your phone. Odak has no serve
 | Permission | Why |
 |---|---|
 | Accessibility service | Notices when a blocked app, feed or address opens, and shows the block screen |
-| Usage access | Screen time, limits, smart breaks and the summary |
+| Usage access | Screen time, limits, smart breaks, the bedtime suggestion and the summary |
 | VPN | A filter that runs on the phone and handles DNS lookups only. While it is on, lookups that are not blocked go to Cloudflare (1.1.1.1) or Google (8.8.8.8) DNS. |
 | Notifications | Limit and break alerts, and the notice that keeps the service running |
 | Battery exception | Keeps the phone from stopping Odak in the background |
@@ -167,6 +181,7 @@ Usage data, blocks and settings are stored only on your phone. Odak has no serve
 - The DNS filter is bypassed when Private DNS is set to a specific server, or when a browser uses its own secure DNS provider. The address bar check still works.
 - Only one VPN can run at a time on Android, so the site filter cannot run together with another VPN app.
 - Feed blocking depends on the layout of the other apps and can break when they change. The X blocks are experimental, and the "For you" block works only when X is set to English or Turkish.
+- Waking up is recognised by a pause of at least 3 hours. If you unlock the phone and go back to sleep, the morning focus is used up for that day.
 - Schedules apply to the whole *During focus* list. There is no separate list per schedule.
 
 ## Build

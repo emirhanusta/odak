@@ -74,9 +74,11 @@ class BlockActivity : ComponentActivity() {
         val title = i.getStringExtra(EXTRA_TITLE) ?: ""
         val until = i.getLongExtra(EXTRA_UNTIL, 0L)
         val onBreak = if (i.getStringExtra(EXTRA_KIND) == BlockKind.BREAK.name) Breaks.active(OdakApp.instance.store.current, pkg, System.currentTimeMillis()) else null
+        val morning = i.getStringExtra(EXTRA_KIND) == BlockKind.MORNING.name
         setContent {
             OdakTheme {
                 if (onBreak != null) BreakScreen(onBreak, onHome = ::goHome, onAllowed = ::finish, onOpen = ::openApp)
+                else if (morning) MorningBlockScreen(pkg, until, onHome = ::goHome, onAllowed = ::finish, onOpen = ::openApp)
                 else BlockScreen(pkg, key, site, title, until, onHome = ::goHome, onAllowed = ::finish, onOpen = ::openApp)
             }
         }

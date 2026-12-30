@@ -61,6 +61,7 @@ import dev.odak.ui.screens.BlockScreenSettings
 import dev.odak.ui.screens.BlocksScreen
 import dev.odak.ui.screens.BreakAppsScreen
 import dev.odak.ui.screens.BreaksScreen
+import dev.odak.ui.screens.FocusListScreen
 import dev.odak.ui.screens.FocusScreen
 import dev.odak.ui.screens.MorningScreen
 import dev.odak.ui.screens.SchedulesScreen
@@ -81,13 +82,14 @@ enum class Tab(private val text: () -> String, val icon: ImageVector) {
     val label get() = text()
 }
 
-enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN, BREAKS, BREAK_APPS, MORNING, MORNING_APPS;
+enum class Sub { FOCUS, STRICT, SETUP, APPS, SCHEDULES, BLOCK_SCREEN, BREAKS, BREAK_APPS, MORNING, MORNING_LIST, MORNING_APPS;
 
     /** The page the back button returns to; null for a tab. */
     val parent: Sub? get() = when (this) {
         BREAK_APPS -> BREAKS
         MORNING -> SCHEDULES
-        MORNING_APPS -> MORNING
+        MORNING_LIST -> MORNING
+        MORNING_APPS -> MORNING_LIST
         else -> null
     }
 }
@@ -161,8 +163,12 @@ internal fun Root() {
             sub == Sub.STRICT -> StrictScreen(state, onBack = { sub = null })
             sub == Sub.APPS -> AppListScreen(state, appsForFocus) { sub = null }
             sub == Sub.SCHEDULES -> SchedulesScreen(state, onMorning = { sub = Sub.MORNING }) { sub = null }
-            sub == Sub.MORNING -> MorningScreen(state, onBack = { sub = Sub.SCHEDULES }, onApps = { sub = Sub.MORNING_APPS })
-            sub == Sub.MORNING_APPS -> AppListScreen(state, true) { sub = Sub.MORNING }
+            sub == Sub.MORNING -> MorningScreen(state, onBack = { sub = Sub.SCHEDULES }, onList = {
+                // There is nothing to look at on an empty list; go straight to the apps.
+                sub = if (state.focusListEmpty) Sub.MORNING_APPS else Sub.MORNING_LIST
+            })
+            sub == Sub.MORNING_LIST -> FocusListScreen(state, requestVpn, onBack = { sub = Sub.MORNING }) { sub = Sub.MORNING_APPS }
+            sub == Sub.MORNING_APPS -> AppListScreen(state, true) { sub = Sub.MORNING_LIST }
             sub == Sub.BLOCK_SCREEN -> BlockScreenSettings(state) { sub = null }
             sub == Sub.BREAKS -> BreaksScreen(state, onBack = { sub = null }, onAdd = { sub = Sub.BREAK_APPS })
             sub == Sub.BREAK_APPS -> BreakAppsScreen(state) { sub = Sub.BREAKS }

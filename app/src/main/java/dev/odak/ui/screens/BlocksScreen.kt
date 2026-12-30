@@ -65,6 +65,7 @@ import dev.odak.ui.PrimaryButton
 import dev.odak.ui.RowDivider
 import dev.odak.ui.SectionTitle
 import dev.odak.ui.Segmented
+import dev.odak.ui.SubHeader
 import dev.odak.ui.SwitchRow
 import dev.odak.ui.lockedToast
 import dev.odak.ui.theme.C
@@ -90,6 +91,23 @@ fun BlocksScreen(state: OdakState, requestVpn: () -> Unit, onApps: (focusOnly: B
         AppsSection(state, now, focusOnly) { onApps(focusOnly) }
         SitesSection(state, focusOnly, requestVpn)
         FeedsSection(state, focusOnly)
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** The "During focus" list on a page of its own: what is on it first, adding more from there. */
+@Composable
+fun FocusListScreen(state: OdakState, requestVpn: () -> Unit, onBack: () -> Unit, onApps: () -> Unit) {
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(15_000); value = System.currentTimeMillis() } }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SubHeader(tr(R.string.during_focus_2), onBack)
+        Text(tr(R.string.one_list_for_every_focus), fontSize = 14.sp, lineHeight = 20.sp, color = C.Text2)
+        AppsSection(state, now, true, showLimited = false, onApps)
+        SitesSection(state, true, requestVpn)
+        FeedsSection(state, true)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -150,7 +168,7 @@ internal fun blockedLabel(state: OdakState, pkg: String, now: Long): String {
 }
 
 @Composable
-private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, onApps: () -> Unit) {
+private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, showLimited: Boolean = true, onApps: () -> Unit) {
     val app = OdakApp.instance
     var ruleFor by rememberSaveable { mutableStateOf<String?>(null) }
     fun sorted(pkgs: Collection<String>) = pkgs.sortedBy { app.catalog.label(it).lowercase() }
@@ -172,7 +190,7 @@ private fun AppsSection(state: OdakState, now: Long, focusOnly: Boolean, onApps:
         AddRow(if (pkgs.isEmpty()) tr(R.string.choose_apps_to_block) else tr(R.string.add_an_app), onApps)
     }
     // The limit is independent of both lists: the app opens until the limit is used up.
-    if (limited.isNotEmpty()) {
+    if (showLimited && limited.isNotEmpty()) {
         SectionTitle(tr(R.string.with_a_limit_only), color = C.Amber)
         ListCard {
             limited.forEachIndexed { i, pkg ->

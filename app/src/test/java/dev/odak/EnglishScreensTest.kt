@@ -56,6 +56,7 @@ import dev.odak.ui.screens.BreakAppsScreen
 import dev.odak.ui.screens.BreaksScreen
 import dev.odak.ui.screens.FocusScreen
 import dev.odak.ui.MorningBlockScreen
+import dev.odak.ui.screens.FocusListScreen
 import dev.odak.ui.screens.MorningScreen
 import dev.odak.ui.screens.SchedulesScreen
 import dev.odak.ui.screens.SettingsScreen
@@ -207,6 +208,15 @@ class EnglishScreensTest : ScreenTestBase() {
         assertTrue("${added.startMin}", added.startMin in 22 * 60..23 * 60)
     }
     @Test fun morning() { render("morning", sample.copy(focusApps = setOf(x, yt), focusSites = setOf("news.com"), morning = MorningFocus(true))) { MorningScreen(it, {}, {}) }; assertEnglish() }
+    /** The list opens with what is on it, not with every app on the phone. */
+    @Test fun focusList() {
+        render("focus-list", sample) { FocusListScreen(it, {}, {}, {}) }
+        assertEnglish()
+        rule.onNodeWithText("X").assertExists()
+        rule.onNodeWithText("Instagram").assertDoesNotExist()
+        rule.onNodeWithText("With a limit only").assertDoesNotExist()
+        rule.onNodeWithText("Add an app").assertExists()
+    }
     @Test fun morningWithAnEmptyList() {
         render("morning-empty", OdakState(morning = MorningFocus(true, minutes = 25))) { MorningScreen(it, {}, {}) }
         assertEnglish()

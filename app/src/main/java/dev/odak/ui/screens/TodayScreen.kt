@@ -147,8 +147,8 @@ fun TodayScreen(
         }
 
         Breaks.allActive(state, now).forEach { BreakCard(it, now, onBreaks) }
-        FocusCard(state, now, onFocus)
         SchedulesRow(state, now, onSchedules)
+        FocusCard(state, now, onFocus)
         UsageCard(usage, onStats)
 
         // How much is left in apps with a limit. A limit has no effect on an app that is always blocked.

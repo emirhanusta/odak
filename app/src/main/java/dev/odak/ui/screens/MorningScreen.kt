@@ -50,7 +50,7 @@ private fun focusListText(s: OdakState): String = listOfNotNull(
 
 /** Settings of the focus that starts by itself after waking up. */
 @Composable
-fun MorningScreen(state: OdakState, onBack: () -> Unit, onApps: () -> Unit) {
+fun MorningScreen(state: OdakState, onBack: () -> Unit, onList: () -> Unit) {
     val app = OdakApp.instance
     val context = LocalContext.current
     val m = state.morning
@@ -84,7 +84,7 @@ fun MorningScreen(state: OdakState, onBack: () -> Unit, onApps: () -> Unit) {
         ListCard {
             ListRow(tr(R.string.your_during_focus_list), focusListText(state).ifEmpty { tr(R.string.the_list_is_empty_nothing_will) },
                 textColor = if (state.focusListEmpty) C.Amber else C.Muted,
-                leading = { IconTile(Icons.Outlined.Apps, if (state.focusListEmpty) C.Amber else C.Mint, 40.dp) }, onClick = onApps)
+                leading = { IconTile(Icons.Outlined.Apps, if (state.focusListEmpty) C.Amber else C.Mint, 40.dp) }, onClick = onList)
         }
         Text(tr(R.string.everything_else_stays_open), fontSize = 13.sp, lineHeight = 18.sp, color = C.Muted)
         Spacer(Modifier.height(8.dp))

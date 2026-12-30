@@ -525,6 +525,7 @@
     <string name="your_during_focus_list">Your “During focus” list</string>
     <string name="the_list_is_empty_nothing_will">The list is empty, so nothing will be blocked. Tap to add apps.</string>
     <string name="everything_else_stays_open">Everything else stays open.</string>
+    <string name="one_list_for_every_focus">Blocked during focus sessions, schedules and the morning focus.</string>
     <string name="the_end_must_be_after_the">The end must be after the start</string>
     <string name="good_morning">Good morning</string>
     <string name="app_opens_at">%1$s opens at %2$s</string>
